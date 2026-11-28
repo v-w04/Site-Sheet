@@ -45,6 +45,7 @@ t(R('cmbEsSi_("sí")') && R('cmbEsSi_(" SI ")') && R('cmbEsSi_("x")') && !R('cmb
 const libro = {}; const norm = x => String(x == null ? '' : x).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
 const tabla = (enc, filas) => ({ enc: enc.slice(), filas: filas.map(f => f.slice()) });
 const logs = [], info = [];
+ctx.sha256_ = x => String(x); ctx.vdProp_ = () => ''; ctx.vdSetProp_ = () => {}; ctx.avisoDia_ = () => {};
 ctx.logOk_ = (e, m) => logs.push('OK ' + m); ctx.logErr_ = (e, m) => logs.push('ERR ' + m); ctx.logWarn_ = (e, m) => logs.push('WARN ' + m); ctx.flushLog_ = () => {};
 ctx.dlgInfo_ = (ti, tx, tp) => info.push(tp + ': ' + tx);
 ctx.LockService = { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) };

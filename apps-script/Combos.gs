@@ -129,6 +129,20 @@ function cmbConservar_(previas, nuevas) {
   return { dec: dec, huerfanas: huerfanas };
 }
 
+/** Pura. Combos de `nuevas` que no estaban en `previas` (llave nueva): son los que le toca decidir. */
+function cmbNuevos_(previas, nuevas) {
+  var hay = {};
+  (previas || []).forEach(function (p) { var k = cmbLlave_(p.skus); if (k) hay[k] = true; });
+  return (nuevas || []).filter(function (f) { return !hay[cmbLlave_(f.skus)]; });
+}
+
+/** Aviso: con ventana si lo corre ella desde el menu; en la corrida automatica no hay ventana: lo bueno ya queda en el Log y lo demas se avisa una vez al dia. */
+function cmbAviso_(silencio, titulo, txt, tipo) {
+  if (!silencio) { dlgInfo_(titulo, txt, tipo); return; }
+  if (tipo === 'ok') return;
+  avisoDia_('cmb:' + String(txt).slice(0, 60), tipo === 'error' ? 'ERROR' : 'WARN', CMB_ETAPA, titulo + ': ' + String(txt).split('\n')[0]);
+}
+
 /** Pura. ¿La decision es un SI? */
 function cmbEsSi_(d) { return /^(si|sí|s|x|1|ok|yes)$/i.test(String(d || '').trim()); }
 
@@ -181,18 +195,23 @@ function cmbLeerPrevias_() {
   });
 }
 
-/** Menu: arma / actualiza "Combos candidatos" (conserva SI / NO y notas). */
-function combosCandidatosActualizar() {
+/** Menu: arma / actualiza "Combos candidatos" (conserva SI / NO y notas). 28-nov (ella): tambien corre sola en el ciclo de ventas (cmbProgramado_, `silencio` = true):
+ *  sin ventanas, y solo reescribe la hoja si cambio la lista de combos (o si pasaron 24 h), para no mover filas mientras ella decide. */
+function combosCandidatosActualizar(silencio) {
+  silencio = silencio === true;
   var lock = LockService.getScriptLock();
-  if (!lock.tryLock(60000)) { dlgInfo_('Combos', 'Otra corrida tiene el candado. Espera un minuto y vuelve a intentar.', 'aviso'); return; }
+  if (!lock.tryLock(silencio ? VD_LOCK_MS : 60000)) { cmbAviso_(silencio, 'Combos', 'Otra corrida tiene el candado. Espera un minuto y vuelve a intentar.', 'aviso'); return; }
   try {
     var d = cmbLeerDatos_();
-    if (!d.ventasOk) { dlgInfo_('Combos', 'No hay datos en "Ventas 30 dias". Corre primero 📈 Ventas › Bajar ventas 30 dias.', 'aviso'); return; }
+    if (!d.ventasOk) { cmbAviso_(silencio, 'Combos', 'No hay datos en "Ventas 30 dias". Corre primero 📈 Ventas › Bajar ventas 30 dias.', 'aviso'); return; }
     var sembrada = cmbReglasAsegurar_(d);
     var reglas = cmbLeerReglas_(), activas = reglas.filter(function (r) { return r.activa; });
-    if (!activas.length) { dlgInfo_('Combos', 'No hay reglas activas en "Combos reglas" (ACTIVA = SI).', 'aviso'); return; }
+    if (!activas.length) { cmbAviso_(silencio, 'Combos', 'No hay reglas activas en "Combos reglas" (ACTIVA = SI).', 'aviso'); return; }
     var nuevas = cmbArmar_(reglas, d.cat, d.ventas, d.stock, CMB_OPC);
     var previas = cmbLeerPrevias_(), con = cmbConservar_(previas, nuevas);
+    var nuevosN = cmbNuevos_(previas, nuevas).length;
+    var firma = sha256_(nuevas.map(function (f) { return cmbLlave_(f.skus); }).sort().join('|'));
+    if (silencio && peTabla_(CMB_HOJA_CAND) && vdProp_('CMB_FIRMA') === firma && Date.now() - Number(vdProp_('CMB_ULT') || 0) < 24 * 3600000) return;   // misma lista de combos: no se toca la hoja
     var filas = nuevas.map(function (f) {
       var k = cmbLlave_(f.skus), x = con.dec[k] || {};
       return cmbFila_(f, x.decision, x.nota);
@@ -205,8 +224,9 @@ function combosCandidatosActualizar() {
     });
     var h = peHojaAsegurar_(CMB_HOJA_CAND, CMB_ENC_CAND);
     reescribirHoja_(h, CMB_ENC_CAND, filas, { vacioOk: true, texto: ['SKU 1', 'SKU 2', 'SKU 3', 'SKU 4'] });
-    logOk_(CMB_ETAPA, 'Combos candidatos: ' + nuevas.length + ' de ' + activas.length + ' regla(s)' + (con.huerfanas.length ? ', ' + con.huerfanas.length + ' ya decidido(s) conservado(s)' : '') + (sembrada ? '; reglas sembradas' : '')); flushLog_();
-    dlgInfo_('Combos candidatos', [
+    logOk_(CMB_ETAPA, 'Combos candidatos: ' + nuevas.length + ' de ' + activas.length + ' regla(s)' + (con.huerfanas.length ? ', ' + con.huerfanas.length + ' ya decidido(s) conservado(s)' : '') + (sembrada ? '; reglas sembradas' : '') + (nuevosN && previas.length ? ' · ' + nuevosN + ' nuevo(s) por decidir' : '')); flushLog_();
+    vdSetProp_('CMB_FIRMA', firma); vdSetProp_('CMB_ULT', String(Date.now()));
+    cmbAviso_(silencio, 'Combos candidatos', [
       nuevas.length + ' combos candidatos en ' + activas.length + ' regla(s) (hoja Combos candidatos).',
       sembrada ? '• Se creó "Combos reglas" con las categorías que más venden: ajústala a tu gusto.' : '',
       '• Escribe SI o NO en DECISION. Lo que decidas se conserva al actualizar.',
@@ -214,7 +234,7 @@ function combosCandidatosActualizar() {
     ].filter(Boolean).join('\n\n'), 'ok');
   } catch (e) {
     logErr_(CMB_ETAPA, 'Combos candidatos: ' + String(e.message || e).split('\n')[0]); flushLog_();
-    dlgInfo_('Combos', 'No se pudo armar: ' + String(e.message || e).split('\n')[0], 'error');
+    cmbAviso_(silencio, 'Combos', 'No se pudo armar: ' + String(e.message || e).split('\n')[0], 'error');
   } finally { try { lock.releaseLock(); } catch (e2) {} }
 }
 
@@ -247,4 +267,11 @@ function combosDepurar() {
     logErr_(CMB_ETAPA, 'Combos depurados: ' + String(e.message || e).split('\n')[0]); flushLog_();
     dlgInfo_('Combos', 'No se pudo: ' + String(e.message || e).split('\n')[0], 'error');
   }
+}
+
+/** Ciclo de ventas (VentaDiaria.gs): analiza los combos solo, sin ventanas. Lo nuevo aparece en "Combos candidatos" con DECISION vacia; no decide ni publica nada. */
+function cmbProgramado_() {
+  try { combosCandidatosActualizar(true); }
+  catch (e) { avisoDia_('cmb-error', 'ERROR', CMB_ETAPA, 'Combos: ' + String(e.message || e).split('\n')[0].substring(0, 200)); }
+  finally { try { flushLog_(); } catch (x) {} }
 }

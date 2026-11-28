@@ -111,8 +111,8 @@ var ORG_HOJAS = [
   ['Odoo septiembre',      'VENTAS', 'Ventas de septiembre como las maneja Odoo (valores fijos)', 'Menú: Traer septiembre'],
   ['Alertas de precio',    'VENTAS', 'Ventas Walmart bajo el mínimo. Solo crece', 'Auto, cada hora + Menú'],
   ['Combos reglas',        'VENTAS', 'Categorías con las que se arman combos (misma categoría; o mezcladas si llenas 2 y 3). Tú la editas', 'Tú (se siembra una vez)'],
-  ['Combos candidatos',    'VENTAS', 'Combos posibles: productos distintos de una categoría que ya publicas, venden y tienen stock. Tú decides SI / NO', 'Menú 📈 Ventas › 🧩 Combos'],
-  ['Combos depurados',     'VENTAS', 'Solo los combos con SI, un SKU por columna, listos para pegar en la pestaña de combos del site', 'Menú 📈 Ventas › 🧩 Combos'],
+  ['Combos candidatos',    'VENTAS', 'Combos posibles: productos distintos de una categoría que ya publicas, venden y tienen stock. Tú decides SI / NO', 'Auto, cada hora + Menú 📈 Ventas › 🧩 Combos'],
+  ['Combos depurados',     'VENTAS', 'Solo los combos con SI, un SKU por columna, listos para pegar en la pestaña de combos del site', 'Auto, cada hora + Menú 📈 Ventas › 🧩 Combos'],
 
   ['WFS',                  'WFS',     'Hoja de trabajo del envío a WFS: ventas, propuesta y envío final', 'Auto, cada hora + Menú'],
   ['HISTORICO ENVIOS',     'WFS',     'Envíos archivados, una línea por SKU', 'Menú: Archivar'],
