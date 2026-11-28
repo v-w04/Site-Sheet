@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark">
+<title>Avisos · Site Sheet</title>
+<style>
+/* Ventana de detalle (28-nov, ella): los avisos completos, grandes y legibles, centrados en su propia ventana. Mismos colores que el panel. */
+:root{--bg:#0d1014;--card:#14181f;--card2:#1a1f28;--line:#262c37;--line2:#323a48;--text:#eceff4;--muted:#8b95a5;--ok:#4fd1a1;--red:#ff7a85;--gold:#e8b85c}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;display:flex;flex-direction:column}
+button{font:inherit;cursor:pointer;height:34px;padding:0 16px;border-radius:8px;border:1px solid var(--line2);background:var(--card2);color:var(--text);font-weight:650;font-size:13px;transition:background .14s ease,border-color .14s ease}
+button:hover{background:#232a35;border-color:#46526a}button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+header{display:flex;align-items:center;gap:16px;padding:18px 28px;border-bottom:1px solid var(--line);background:#10141a}
+header h1{margin:0;font-size:20px;letter-spacing:-.02em;font-weight:760}
+header .sub{color:var(--muted);font-size:13px;margin-top:2px}
+header .grow{flex:1;min-width:0}
+header .btns{display:flex;gap:8px}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:20px 24px;padding:22px 28px 20px}
+#sProcs{grid-column:1/-1}
+section{min-height:0;display:flex;flex-direction:column;gap:12px}
+h2{margin:0;font-size:15px;font-weight:720;display:flex;align-items:baseline;gap:10px}
+h2 small{font-size:12.5px;font-weight:500;color:var(--muted)}
+.lista{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto}
+.aviso{background:#2a1b20;border:1px solid #5e3640;border-left:4px solid var(--red);border-radius:10px;padding:12px 16px;color:#ffe3e6;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+.aviso b{display:block;color:#ffb3b9;font-size:12.5px;font-weight:720;margin-bottom:2px}
+.accion{background:#241d1d;border:1px solid #5b4244;border-left:4px solid var(--gold);border-radius:10px;padding:10px 14px;color:#f0dcc0;font-size:13.5px;overflow-wrap:anywhere}
+.vacio{padding:18px;border:1px dashed var(--line2);border-radius:10px;color:var(--muted);font-size:13.5px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;overflow:visible}
+.proc{display:grid;grid-template-columns:10px minmax(0,1fr);column-gap:10px;row-gap:1px;padding:8px 12px;align-content:start;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.proc i{width:9px;height:9px;border-radius:50%;background:#7b8696;align-self:center}
+.proc.ok i{background:var(--ok)}.proc.mal i{background:var(--red)}.proc.curso i{background:var(--gold)}
+.proc .n{font-weight:680;font-size:13.5px}.proc .n small{color:var(--muted);font-weight:500;font-size:12px;margin-left:8px}
+.proc .t{grid-column:2;color:#b4bfcd;font-size:12.5px;line-height:1.4;overflow-wrap:anywhere}
+footer{padding:10px 28px;border-top:1px solid var(--line);color:#6d7788;font-size:12px}
+@media(max-width:900px){main{grid-template-columns:1fr;grid-template-rows:auto;overflow:auto}.grid3{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header>
+ <div class="grow"><h1 id="titulo">Avisos y estado</h1><div class="sub" id="sub">Leyendo…</div></div>
+ <div class="btns"><button id="cp" type="button">Copiar todo</button><button id="sh" type="button">Abrir el Sheet</button><button id="cx" type="button">Cerrar</button></div>
+</header>
+<main>
+ <section><h2>Avisos del Sheet <small id="nav"></small></h2><div class="lista" id="avisos"></div></section>
+ <section><h2>Qué hacer <small id="nac"></small></h2><div class="lista" id="acciones"></div></section>
+ <section id="sProcs"><h2>Procesos <small>última actividad de cada uno</small></h2><div class="grid3" id="procs"></div></section>
+</main>
+<footer id="pie">Se actualiza sola mientras esta ventana esté abierta.</footer>
+<script src="estado-comun.js"></script>
+<script src="detalle.js"></script>
+</body></html>

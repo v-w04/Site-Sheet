@@ -11,41 +11,29 @@ chrome.storage.local.get(['instNombre', 'instId']).then(g => {
   const v = $('ver'); if (v) v.textContent = 'v' + chrome.runtime.getManifest().version; const eq = $('equipo'); if (eq) eq.textContent = n || 'ESTE EQUIPO';
 }).catch(() => { const v = $('ver'); if (v) v.textContent = 'v' + chrome.runtime.getManifest().version; });
 
-function hace(ms) {
-  const d = Date.now() - ms;
-  if (d < 45000) return 'ahora';
-  if (d < 3600000) return Math.max(1, Math.round(d / 60000)) + ' min';
-  const f = new Date(ms), hoy = new Date();
-  const hh = f.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
-  return f.toDateString() === hoy.toDateString() ? hh : f.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit' }) + ' ' + hh;
-}
-
-// [id, nombre corto, clave en storage, texto si no hay dato, nombre largo (detalle)]
-const CUADROS = [
-  ['e', 'Cookie', 'estado', 'Sin envios todavia', 'Cookie del site'],
-  ['od', 'Odoo', 'estadoOdoo', 'Sin envios todavia', 'Odoo'],
-  ['ca', 'Cancelar site', 'estadoCancel', 'Sin revisar todavia', 'Cancelar en el site'],
-  ['sc', 'Seller Center', 'estadoSC', 'Sin leer todavia', 'Seller Center'],
-  ['wm', 'Cancelar WM', 'estadoWM', 'Sin revisar todavia', 'Cancelar en Walmart (precio erroneo)'],
-  ['rq', 'Rastreo', 'estadoRQ', 'Sin consultar todavia', 'Rastreo de guias (Paqueteria Dedicada Walmart / FedEx)'],
-  ['tu', 'Turno', 'estadoTurno', 'Sin preguntar todavia', 'Turno (varias computadoras)'],
-  ['gu', 'Guías', 'estadoGA', 'Sin probar todavia', 'Guias automaticas'],
-  ['sb', 'Subida', 'estadoSB', 'Sin subidas todavia', 'Subida de precios y killers a Walmart']
-];
 const ESTADOS = {};
 
-// Que tiene que hacer ella cuando un cuadro esta en rojo (solo lo que pide una accion suya; lo que se reintenta solo no sale aqui).
-function accionDe(id, est) {
-  const t = String(est.texto || '');
-  if (id === 'e') return 'Entra al site y toca "Cookie"';
-  if (id === 'od') return /sesion/i.test(t) ? 'Abre Odoo en Chrome y entra con tu usuario' : 'Odoo: ' + t;
-  if (id === 'sc') return /sesi|2fa|inicia/i.test(t) ? 'Entra a Seller Center (sesion vencida)' : null;
-  if (id === 'wm') return 'Cancelar en Walmart: ' + t;
-  if (id === 'ca') return 'Cancelar en el site: ' + t;
-  if (id === 'rq') return /verificacion/i.test(t) ? 'La paqueteria pidio verificacion: abre una guia a mano' : null;   // las fallas pasajeras se reintentan solas
-  if (id === 'gu') return /sesion/i.test(t) ? 'Guias: entra a Walmart en el site (sin sesion)' : null;
-  if (id === 'sb') return /sesion/i.test(t) ? 'Subida: entra a Seller Center (sesion vencida) y vuelve a pulsar' : 'Subida a Walmart: ' + t;
-  return null;
+// 28-nov (ella): "Ver detalle" abre una ventana propia, grande y centrada (detalle.html), en vez de desplegar texto dentro del panel.
+// Si ya esta abierta solo se trae al frente. El panel nunca crece: no hay scroll.
+// Tope de Chrome: 600 px de alto. Si por lo que sea el panel pasara de 596, se esconde el cuadro de detalle del proceso (el detalle completo sigue en "Ver detalle")
+// y asi nunca sale la barra de desplazamiento. Vuelve solo cuando vuelve a caber.
+let detAlto = 0;
+function ajustarAlto() {
+  const b = document.body, apretado = b.classList.contains('apretado'), h = Math.ceil(b.getBoundingClientRect().height);
+  if (!apretado && h > 596) { const d = $('det'); detAlto = (d ? d.offsetHeight : 0) + 8; b.classList.add('apretado'); }
+  else if (apretado && h + detAlto <= 596) b.classList.remove('apretado');
+}
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(ajustarAlto).observe(document.body);
+
+async function abrirDetalle() {
+  const url = chrome.runtime.getURL('detalle.html');
+  try {
+    const ws = await chrome.windows.getAll({ populate: true });
+    for (const w of ws) { if ((w.tabs || []).some(t => t.url && t.url.indexOf(url) === 0)) { await chrome.windows.update(w.id, { focused: true }); return; } }
+  } catch (e) { /* sin ventanas visibles: se abre una nueva */ }
+  const sw = screen.availWidth || 1366, sh = screen.availHeight || 768, ox = screen.availLeft || 0, oy = screen.availTop || 0;
+  const w = Math.min(1080, sw - 40), h = Math.min(800, sh - 60);
+  chrome.windows.create({ url, type: 'popup', width: w, height: h, left: ox + Math.round((sw - w) / 2), top: oy + Math.round((sh - h) / 2) });
 }
 
 function tarjeta(id, titulo, est, vacio) {
@@ -90,17 +78,14 @@ async function pintar() {
         const fila = document.createElement('div'); fila.className = 'fila';
         const t = document.createElement('span'); t.className = 'txt';
         t.textContent = (x.lista.length > 1 ? x.lista.length + ' avisos · ' : '') + x.lista[0];
-        const ver = document.createElement('button'); ver.className = 'mini'; ver.textContent = 'Ver';
-        ver.onclick = () => { al.classList.toggle('abierto'); ver.textContent = al.classList.contains('abierto') ? 'Cerrar' : 'Ver'; };
+        const ver = document.createElement('button'); ver.className = 'mini'; ver.textContent = 'Ver detalle'; ver.title = 'Abre todos los avisos en una ventana grande';
+        ver.onclick = abrirDetalle;
         const cp = document.createElement('button'); cp.className = 'mini'; cp.textContent = 'Copiar';
         cp.onclick = () => { navigator.clipboard.writeText(x.lista.join('\n')).then(() => { cp.textContent = 'Copiado'; setTimeout(() => { cp.textContent = 'Copiar'; }, 1500); }).catch(() => { cp.textContent = 'No pude'; }); };
         const sh = document.createElement('button'); sh.className = 'mini'; sh.textContent = 'Sheet';
         sh.onclick = () => chrome.tabs.create({ url: 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/edit' });
         fila.append(t, ver, cp, sh);
-        const ol = document.createElement('ol'); ol.className = 'lista';
-        x.lista.slice(0, 3).forEach(a => { const li = document.createElement('li'); li.textContent = a; ol.append(li); });
-        if (x.lista.length > 3) { const li = document.createElement('li'); li.textContent = '+' + (x.lista.length - 3) + ' mas: abre el Sheet (boton Copiar trae todos)'; ol.append(li); }
-        al.append(fila, ol);
+        al.append(fila);   // 28-nov (ella): el detalle ya no se despliega aqui (empujaba todo y salia scroll): abre en su ventana
       }
       al.style.display = vivo ? 'block' : 'none';
     }
@@ -132,8 +117,8 @@ async function pintar() {
   const acc = $('acc'), ol = $('accl');
   if (acc && ol) {
     ol.textContent = '';
-    acciones.slice(0, 3).forEach(a => { const li = document.createElement('li'); li.textContent = a; ol.append(li); });
-    if (acciones.length > 3) { const li = document.createElement('li'); li.textContent = '+' + (acciones.length - 3) + ' mas: toca el proceso en rojo'; ol.append(li); }
+    acciones.slice(0, 2).forEach(a => { const li = document.createElement('li'); li.textContent = a; ol.append(li); });
+    if (acciones.length > 2) { const li = document.createElement('li'); li.textContent = '+' + (acciones.length - 2) + ' mas: pulsa Ver detalle'; ol.append(li); }
     acc.style.display = acciones.length ? 'block' : 'none';
   }
   detalle();
