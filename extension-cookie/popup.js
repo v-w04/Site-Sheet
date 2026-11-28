@@ -13,8 +13,8 @@ chrome.storage.local.get(['instNombre', 'instId']).then(g => {
 
 const ESTADOS = {};
 
-// 28-nov (ella): "Ver detalle" abre una ventana propia, grande y centrada (detalle.html), en vez de desplegar texto dentro del panel.
-// Si ya esta abierta solo se trae al frente. El panel nunca crece: no hay scroll.
+// 28-nov (ella): "Ver detalle" abre el detalle SOBRE el panel, dentro de la misma extension (no una ventana nueva) y solo con lo que hay que revisar
+// (avisos del Sheet + que hacer). El panel nunca crece: no hay scroll; lo que no cabe se resume en "+N mas" y completo sale con "Copiar todo".
 // Tope de Chrome: 600 px de alto. Si por lo que sea el panel pasara de 596, se esconde el cuadro de detalle del proceso (el detalle completo sigue en "Ver detalle")
 // y asi nunca sale la barra de desplazamiento. Vuelve solo cuando vuelve a caber.
 let detAlto = 0;
@@ -25,16 +25,52 @@ function ajustarAlto() {
 }
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(ajustarAlto).observe(document.body);
 
-async function abrirDetalle() {
-  const url = chrome.runtime.getURL('detalle.html');
-  try {
-    const ws = await chrome.windows.getAll({ populate: true });
-    for (const w of ws) { if ((w.tabs || []).some(t => t.url && t.url.indexOf(url) === 0)) { await chrome.windows.update(w.id, { focused: true }); return; } }
-  } catch (e) { /* sin ventanas visibles: se abre una nueva */ }
-  const sw = screen.availWidth || 1366, sh = screen.availHeight || 768, ox = screen.availLeft || 0, oy = screen.availTop || 0;
-  const w = Math.min(1080, sw - 40), h = Math.min(800, sh - 60);
-  chrome.windows.create({ url, type: 'popup', width: w, height: h, left: ox + Math.round((sw - w) / 2), top: oy + Math.round((sh - h) / 2) });
+// Detalle de avisos dentro del panel (#dv): se dibuja con lo ultimo que leyo pintar() y se reajusta solo para que NUNCA salga scroll.
+let dvAbierto = false, dvDatos = { lista: [], acciones: [], firma: '' }, dvFirma = '';
+function dvNodo(cls, tag, txt) { const d = document.createElement('div'); d.className = cls; if (tag) { const b = document.createElement('b'); b.textContent = tag; d.append(b); } d.append(document.createTextNode(txt)); return d; }
+// "Rastreo: 2 guias..." -> etiqueta "Rastreo" y el resto (si antes de los dos puntos no hay una etiqueta corta, todo es texto)
+function dvPartir(a) { const m = /^([^:]{2,24}):\s+([\s\S]+)$/.exec(String(a)); return m && !/\d{3,}/.test(m[1]) ? { tag: m[1], txt: m[2] } : { tag: '', txt: String(a) }; }
+// Llena una lista y, si no cabe, quita renglones del final y deja "+N mas" (la lista nunca hace scroll)
+function dvLlenar(cont, nodos) {
+  cont.textContent = '';
+  nodos.forEach(n => cont.append(n));
+  let ocultos = 0, mas = null;
+  while (cont.scrollHeight > cont.clientHeight + 1 && cont.children.length > 1) {
+    if (!mas) { mas = dvNodo('dvm', '', ''); cont.append(mas); }
+    const ult = mas.previousElementSibling; if (!ult) break;
+    ult.remove(); ocultos++; mas.textContent = '+' + ocultos + ' mas: usa Copiar todo';
+  }
+  return ocultos;
 }
+function dvPintar() {
+  if (!dvAbierto) return;
+  const { lista, acciones } = dvDatos;
+  const a = $('dva'), q = $('dvq');
+  const na = lista.length ? lista.map(x => { const p = dvPartir(x); return dvNodo('dva', p.tag, p.txt); }) : [dvNodo('dvn', '', 'Sin avisos vigentes del Sheet.')];
+  const nq = acciones.length ? acciones.map(x => dvNodo('dvq', '', x)) : [dvNodo('dvn', '', 'Nada que hacer por tu parte en la extensión. Lo que falla de forma pasajera se reintenta solo.')];
+  dvLlenar(a, na); dvLlenar(q, nq);
+  $('dvna').textContent = lista.length ? lista.length + (lista.length === 1 ? ' aviso' : ' avisos') : '';
+  $('dvnq').textContent = acciones.length ? String(acciones.length) : '';
+  const t = lista.length + acciones.length;
+  $('dvt').textContent = t ? 'Requiere atención' : 'Todo al día';
+  $('dvs').textContent = (lista.length ? lista.length + (lista.length === 1 ? ' aviso del Sheet' : ' avisos del Sheet') : 'sin avisos del Sheet') + ' · ' + (acciones.length ? acciones.length + ' cosa(s) por hacer' : 'nada por hacer en la extensión');
+}
+function dvAbrir() {
+  dvAbierto = true; dvFirma = JSON.stringify(dvDatos);
+  $('dv').classList.add('abierto'); dvPintar();
+  try { $('dvx').focus(); } catch (e) {}
+}
+function dvCerrar() { dvAbierto = false; $('dv').classList.remove('abierto'); }
+(function dvCablear() {
+  const cp = $('dvcp'), sh = $('dvsh'), x = $('dvx'); if (!cp || !x) return;
+  x.onclick = dvCerrar;
+  sh.onclick = () => chrome.tabs.create({ url: 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/edit' });
+  cp.onclick = () => {
+    const txt = ['AVISOS DEL SHEET'].concat(dvDatos.lista.length ? dvDatos.lista : ['(ninguno)'], ['', 'QUE HACER'], dvDatos.acciones.length ? dvDatos.acciones : ['(nada)']).join('\n');
+    navigator.clipboard.writeText(txt).then(() => { cp.textContent = 'Copiado'; setTimeout(() => { cp.textContent = 'Copiar todo'; }, 1500); }).catch(() => { cp.textContent = 'No pude copiar'; });
+  };
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && dvAbierto) { ev.preventDefault(); dvCerrar(); } });
+})();
 
 function tarjeta(id, titulo, est, vacio) {
   const el = $(id); if (!el) return;
@@ -78,14 +114,14 @@ async function pintar() {
         const fila = document.createElement('div'); fila.className = 'fila';
         const t = document.createElement('span'); t.className = 'txt';
         t.textContent = (x.lista.length > 1 ? x.lista.length + ' avisos · ' : '') + x.lista[0];
-        const ver = document.createElement('button'); ver.className = 'mini'; ver.textContent = 'Ver detalle'; ver.title = 'Abre todos los avisos en una ventana grande';
-        ver.onclick = abrirDetalle;
+        const ver = document.createElement('button'); ver.className = 'mini'; ver.textContent = 'Ver detalle'; ver.title = 'Muestra los avisos y lo que hay que hacer, aquí mismo';
+        ver.onclick = dvAbrir;
         const cp = document.createElement('button'); cp.className = 'mini'; cp.textContent = 'Copiar';
         cp.onclick = () => { navigator.clipboard.writeText(x.lista.join('\n')).then(() => { cp.textContent = 'Copiado'; setTimeout(() => { cp.textContent = 'Copiar'; }, 1500); }).catch(() => { cp.textContent = 'No pude'; }); };
         const sh = document.createElement('button'); sh.className = 'mini'; sh.textContent = 'Sheet';
         sh.onclick = () => chrome.tabs.create({ url: 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/edit' });
         fila.append(t, ver, cp, sh);
-        al.append(fila);   // 28-nov (ella): el detalle ya no se despliega aqui (empujaba todo y salia scroll): abre en su ventana
+        al.append(fila);   // 28-nov (ella): el detalle no se despliega aqui (empujaba todo y salia scroll): se abre sobre el panel (#dv)
       }
       al.style.display = vivo ? 'block' : 'none';
     }
@@ -114,6 +150,8 @@ async function pintar() {
   const hc = $('healthicon'), hd = $('healthDesc');
   if (hc) { hc.className = 'healthicon' + (nivel === 'bad' ? ' problem' : nivel === 'warn' ? ' warn' : nivel === 'unk' ? ' unk' : ''); hc.textContent = nivel === 'ok' ? '✓' : nivel === 'unk' ? '?' : '!'; }
   if (hd) hd.textContent = desc;
+  dvDatos = { lista: (g.alertasSheet && Array.isArray(g.alertasSheet.lista) && (Date.now() - g.alertasSheet.hora) < 45 * 60000) ? g.alertasSheet.lista.slice() : [], acciones: acciones.slice() };
+  { const f = JSON.stringify(dvDatos); if (f !== dvFirma) { dvFirma = f; dvPintar(); } }   // solo se redibuja si cambio
   const acc = $('acc'), ol = $('accl');
   if (acc && ol) {
     ol.textContent = '';
@@ -254,6 +292,7 @@ setInterval(pintar, 1500);
 const TABS_VALIDAS = ['panel', 'config'];
 function abrirTab(nombre) {
   if (!TABS_VALIDAS.includes(nombre)) nombre = 'panel';
+  if (typeof dvCerrar === 'function') dvCerrar();
   document.querySelectorAll('nav [data-tab]').forEach(btn => {
     const activo = btn.dataset.tab === nombre;
     btn.classList.toggle('active', activo);
