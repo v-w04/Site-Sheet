@@ -79,6 +79,7 @@ var BOT_MENU = [
   {"sec": "🚫 Pedidos y casos › ❌ Cancelaciones", "etiqueta": "🧾 Verificar cancelaciones en Odoo", "fn": "cancelacionesVerificarOdoo", "modo": "ok", "motivo": ""},
   {"sec": "🚫 Pedidos y casos › ❌ Cancelaciones › ⚙️ Configurar", "etiqueta": "🔑 Guardar PIN y quién cancela", "fn": "cancelacionesGuardarPin", "modo": "sheet", "motivo": "Pide o borra credenciales: se captura en el Sheet, nunca por el bot."},
   {"sec": "🚫 Pedidos y casos › ❌ Cancelaciones › ⚙️ Configurar", "etiqueta": "⏱️ Activar cancelaciones automáticas", "fn": "cancelacionesActivarTrigger", "modo": "confirmar", "motivo": ""},
+  {"sec": "🚫 Pedidos y casos › ❌ Cancelaciones › ⚙️ Configurar", "etiqueta": "🛑 Quitar cancelaciones de ESTA cuenta", "fn": "cancelacionesQuitarTrigger", "modo": "sheet", "motivo": "Borra triggers de la cuenta que lo corre: solo desde el menú del Sheet con la cuenta soporte."},
   {"sec": "🚫 Pedidos y casos › ❌ Cancelaciones › ⚙️ Configurar", "etiqueta": "🎨 Formato de cancelaciones", "fn": "cancelacionesFormato", "modo": "ok", "motivo": ""},
   {"sec": "🚫 Pedidos y casos › ❌ Cancelaciones › ⚙️ Configurar", "etiqueta": "↔️ Ordenar columnas de cancelaciones", "fn": "cancelacionesOrdenarColumnas", "modo": "ok", "motivo": ""},
   {"sec": "🚫 Pedidos y casos › 📄 Plantillas de caso Walmart", "etiqueta": "1 · Llenar datos (pedido o SKU)", "fn": "plantillasCasoLlenar", "modo": "ok", "motivo": ""},

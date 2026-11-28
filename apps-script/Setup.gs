@@ -90,6 +90,7 @@ function onOpen() {
           .addSubMenu(ui.createMenu('⚙️ Configurar')
             .addItem('🔑 Guardar PIN y quién cancela', 'cancelacionesGuardarPin')
             .addItem('⏱️ Activar cancelaciones automáticas', 'cancelacionesActivarTrigger')
+            .addItem('🛑 Quitar cancelaciones de ESTA cuenta', 'cancelacionesQuitarTrigger')
             .addItem('🎨 Formato de cancelaciones', 'cancelacionesFormato')
             .addItem('↔️ Ordenar columnas de cancelaciones', 'cancelacionesOrdenarColumnas')))
         .addSubMenu(ui.createMenu('📄 Plantillas de caso Walmart')

@@ -688,6 +688,22 @@ function canLecturaReintentar_() {
 }
 
 /**
+ * Menu (28-nov, ella: "si a todo"): quita las corridas de cancelaciones de LA CUENTA QUE LO CORRE. Sirve para la cuenta soporte, cuyo buzon no tiene
+ * correos de Walmart (solo hace ruido). Se niega si la cuenta es la duena del Sheet (la que recibe los correos): ahi las lecturas SI hacen falta.
+ */
+function cancelacionesQuitarTrigger() {
+  var ui = null; try { ui = SpreadsheetApp.getUi(); } catch (e0) {}
+  var quien = '', dueno = '';
+  try { quien = String(Session.getEffectiveUser().getEmail() || '').toLowerCase(); } catch (e1) {}
+  try { dueno = String(SpreadsheetApp.getActive().getOwner().getEmail() || '').toLowerCase(); } catch (e2) {}
+  var fin = function (msg, tipo) { try { if (tipo === 'error') logWarn_(CAN_ETAPA, msg); else logInfo_(CAN_ETAPA, msg); flushLog_(); } catch (e) {} try { dlgInfo_('Cancelaciones', msg, tipo || 'ok'); } catch (e3) {} };
+  if (quien && dueno && quien === dueno) { fin('No quité nada: esta cuenta (' + quien + ') es la dueña del Sheet y la que recibe los correos de Walmart; sus lecturas de cancelaciones, sobreventa, casos y pedidos en riesgo SÍ hacen falta. Corre esta opción con la cuenta soporte.', 'aviso'); return; }
+  var fns = { cancelacionesLeerSiempre: 1, cancelacionesProgramado_: 1, cancelacionesAutoProgramado_: 1 }, n = 0;
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (fns[t.getHandlerFunction()]) { ScriptApp.deleteTrigger(t); n++; } });
+  fin(n ? 'Listo: quité ' + n + ' corrida(s) de cancelaciones de la cuenta ' + (quien || 'actual') + '. La cuenta de Víctor sigue leyendo los correos cada 10 min.' : 'Esta cuenta (' + (quien || 'actual') + ') no tenía corridas de cancelaciones: no quité nada.', n ? 'ok' : 'aviso');
+}
+
+/**
  * Menu: crea el trigger propio de cancelaciones (cada hora) a nombre de LA CUENTA QUE LO CORRE.
  * Hazlo con la cuenta que recibe los correos de Walmart. No toca los triggers de las otras corridas.
  */

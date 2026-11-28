@@ -71,6 +71,16 @@ t(/ERROR \(1\).*: 600000131615447/.test(pc)&&/OJO PENDIENTE \(1\).*: 60913099160
 t(!/VIEJA-OJO/.test(pc),'OJO PENDIENTE viejo (mas de 7 dias) no pide accion: '+pc);
 const pr2=por('riesgo por falta').accion;
 t(/Abrir caso: no se generó la guía · pedido 600000131318758/.test(pr2)&&pr2.split('\n').length===2,'pedidos en riesgo: un paso por pedido: '+pr2);
+// 28-nov: combos nuevos por decidir (Combos candidatos con DECISION vacia); sin la hoja no hay fila
+t(!por('Combos nuevos'),'sin hoja Combos candidatos no hay fila de combos');
+D.combos=[{'SKU 1':'A','DECISION':'SI'},{'SKU 1':'B','DECISION':''},{'SKU 1':'C','DECISION':'no'},{'SKU 1':'D','DECISION':''},{'SKU 1':'','DECISION':''}];
+const fc=R('rpCalcular_(D,CX)'),cb=fc.find(x=>x.pregunta.indexOf('Combos nuevos')>=0);
+t(cb&&cb.estado==='⚠️'&&/2 por decidir · 1 con SI/.test(cb.resp)&&/4 candidatos/.test(cb.resp)&&/DECISION de 2 combo/.test(cb.accion),'combos: 2 por decidir, 1 SI, 4 candidatos: '+(cb&&cb.resp));
+t(/VENTAS: En la hoja Combos candidatos/.test(fc[0].resp),'combos por decidir sale en la lista ACCION');
+D.combos=[{'SKU 1':'A','DECISION':'SI'},{'SKU 1':'B','DECISION':'NO'}];
+const cb2=R('rpCalcular_(D,CX)').find(x=>x.pregunta.indexOf('Combos nuevos')>=0);
+t(cb2.estado==='✅'&&cb2.accion==='','combos: todo decidido = ✅ sin accion');
+delete D.combos;
 const ac0=R('rpCalcular_(D,CX)')[0];
 t(ac0.area==='ACCION'&&/^1\. /m.test(ac0.resp)&&/^2\. /m.test(ac0.resp)&&/^3\. /m.test(ac0.resp)&&/ERROR/.test(ac0.resp.split('\n').slice(0,2).join(' ')),'lista ACCION numerada, lo rojo primero: '+ac0.resp);
 t(por('error o pendientes').estado==='❌'&&/1 con error · 1 con aviso/.test(por('error o pendientes').resp),'cancelaciones con error');

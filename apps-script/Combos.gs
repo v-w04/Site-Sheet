@@ -246,32 +246,40 @@ function cmbFila_(f, decision, nota) {
   return CMB_ENC_CAND.map(function (e) { return o[e]; });
 }
 
-/** Menu: copia a "Combos depurados" solo los SI, listos para pegar en el site (un SKU por columna). */
-function combosDepurar() {
+/** Menu: copia a "Combos depurados" solo los SI, listos para pegar en el site (un SKU por columna).
+ *  28-nov (ella: "si a todo"): tambien corre sola en el ciclo de ventas (cmbProgramado_, `silencio` = true): sin ventanas y solo reescribe
+ *  "Combos depurados" si cambio el conjunto de SI. Solo copia lo que ella marco SI; no publica nada en el site. */
+function combosDepurar(silencio) {
+  silencio = silencio === true;
+  var lock = null;
+  if (silencio) { lock = LockService.getScriptLock(); if (!lock.tryLock(VD_LOCK_MS)) return; }
   try {
     var t = peTabla_(CMB_HOJA_CAND);
-    if (!t) { dlgInfo_('Combos', 'Primero corre 🧩 Combos › Armar / actualizar candidatos.', 'aviso'); return; }
+    if (!t) { if (!silencio) dlgInfo_('Combos', 'Primero corre 🧩 Combos › Armar / actualizar candidatos.', 'aviso'); return; }
     var c = {}; CMB_ENC_CAND.forEach(function (e) { c[e] = peCol_(t, [e]); });
-    if (c['DECISION'] < 0) { dlgInfo_('Combos', 'En "Combos candidatos" falta la columna DECISION.', 'error'); return; }
+    if (c['DECISION'] < 0) { cmbAviso_(silencio, 'Combos', 'En "Combos candidatos" falta la columna DECISION.', 'error'); return; }
     var filas = [];
     t.filas.forEach(function (f) {
       if (!cmbEsSi_(f[c['DECISION']])) return;
       var g = function (e) { return c[e] >= 0 ? f[c[e]] : ''; };
       filas.push([g('SKU 1'), g('SKU 2'), g('SKU 3'), g('SKU 4'), g('PRODUCTOS'), g('PRECIO SUMA'), g('ANCLA'), g('MINIMO'), g('REGLA')]);
     });
+    var firmaD = sha256_(JSON.stringify(filas));
+    if (silencio && peTabla_(CMB_HOJA_DEP) && vdProp_('CMB_DEP_FIRMA') === firmaD) return;   // mismos SI: no se toca la hoja
     var h = peHojaAsegurar_(CMB_HOJA_DEP, CMB_ENC_DEP);
     reescribirHoja_(h, CMB_ENC_DEP, filas, { vacioOk: true, texto: ['SKU 1', 'SKU 2', 'SKU 3', 'SKU 4'] });
-    logOk_(CMB_ETAPA, 'Combos depurados: ' + filas.length + ' con SI'); flushLog_();
-    dlgInfo_('Combos depurados', filas.length ? filas.length + ' combo(s) con SI pasaron a "Combos depurados": copia las columnas SKU 1, SKU 2, SKU 3 (y SKU 4) y pégalas en la pestaña de combos del site.' : 'Aún no hay ningún SI en DECISION de "Combos candidatos".', filas.length ? 'ok' : 'aviso');
+    vdSetProp_('CMB_DEP_FIRMA', firmaD);
+    logOk_(CMB_ETAPA, 'Combos depurados: ' + filas.length + ' con SI' + (silencio ? ' (automatico)' : '')); flushLog_();
+    cmbAviso_(silencio, 'Combos depurados', filas.length ? filas.length + ' combo(s) con SI pasaron a "Combos depurados": copia las columnas SKU 1, SKU 2, SKU 3 (y SKU 4) y pégalas en la pestaña de combos del site.' : 'Aún no hay ningún SI en DECISION de "Combos candidatos".', filas.length ? 'ok' : 'aviso');
   } catch (e) {
     logErr_(CMB_ETAPA, 'Combos depurados: ' + String(e.message || e).split('\n')[0]); flushLog_();
-    dlgInfo_('Combos', 'No se pudo: ' + String(e.message || e).split('\n')[0], 'error');
-  }
+    cmbAviso_(silencio, 'Combos', 'No se pudo: ' + String(e.message || e).split('\n')[0], 'error');
+  } finally { if (lock) { try { lock.releaseLock(); } catch (e2) {} } }
 }
 
 /** Ciclo de ventas (VentaDiaria.gs): analiza los combos solo, sin ventanas. Lo nuevo aparece en "Combos candidatos" con DECISION vacia; no decide ni publica nada. */
 function cmbProgramado_() {
-  try { combosCandidatosActualizar(true); }
+  try { combosCandidatosActualizar(true); combosDepurar(true); }
   catch (e) { avisoDia_('cmb-error', 'ERROR', CMB_ETAPA, 'Combos: ' + String(e.message || e).split('\n')[0].substring(0, 200)); }
   finally { try { flushLog_(); } catch (x) {} }
 }

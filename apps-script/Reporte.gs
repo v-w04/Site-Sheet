@@ -268,6 +268,14 @@ function rpCalcular_(D, ctx) {
   add('KILLERS', '¿Killers y cuántos van bajo mínimo?', kil + ' killers · ' + kb.length + ' bajo mínimo' + (kb.length ? ' (' + kb5 + ' con pérdida mayor a ' + topeK + '%)' : ''), kb.length ? '⚠️' : '✅',
     kb.length ? 'En la hoja Killers bajo minimo revisa los ' + kb.length + (kb5 ? ' (los ' + kb5 + ' con pérdida de más de ' + topeK + '% se cancelan solos en Walmart y Odoo)' : '') : '');
 
+  // 28-nov (ella: "si a todo"): combos nuevos que el script armo y ella todavia no decide (DECISION vacia en Combos candidatos)
+  var cmbL = L('combos').filter(function (f) { return rpTxt_(f['SKU 1']); });
+  if (cmbL.length) {
+    var cmbSin = cmbL.filter(function (f) { return !rpTxt_(f['DECISION']); }).length, cmbSi = cmbL.filter(function (f) { return /^(si|sí|s|x|1|ok|yes)$/i.test(rpTxt_(f['DECISION'])); }).length;
+    add('VENTAS', '¿Combos nuevos por decidir?', cmbSin + ' por decidir · ' + cmbSi + ' con SI (pasan solos a Combos depurados) · ' + cmbL.length + ' candidatos', cmbSin ? '⚠️' : '✅',
+      cmbSin ? 'En la hoja Combos candidatos escribe SI o NO en DECISION de ' + cmbSin + ' combo(s) (los SI pasan solos a Combos depurados para el site)' : '');
+  }
+
   // RECOLECCION  (➖ Ya estaba pedida cuenta como bien: el AUTO la omite porque ya se pidio)
   var rc = L('recol').map(function (f) { return { t: rpMs_(f['FECHA Y HORA']), f: f }; }).filter(function (x) { return x.t !== null; }).sort(function (a, b) { return b.t - a.t; });
   if (!rc.length) add('RECOLECCION', '¿Se solicitó la recolección?', 'Sin registros', '⚠️', 'Revisar Recoleccion Historial');
@@ -465,7 +473,7 @@ function rpDatos_() {
   return {
     salud: rpObjetos_('Salud'), sobWfs: rpObjetos_('Sobreventa WFS'), sobPick: rpObjetos_('Sobreventa Pick'), casos: rpObjetos_(CAW_HOJA), decidir: rpObjetos_('Casos Decidir'), canc: rpObjetos_('Cancelaciones'),
     killers: rpObjetos_('Killers'), killersBajo: rpObjetos_('Killers bajo minimo'), recol: rpObjetos_('Recoleccion Historial'), paq: rpObjetos_('PAQUETERIA'), seller: rpObjetos_('Seller Center'),
-    resMes: rpObjetos_('Resumen venta y killers'), resCva: rpObjetos_('Resumen venta CVA'), riesgo: rpObjetos_(PRI_HOJA), buzon: buzon, turno: turno, autoLatido: autoLatido, autoAct: autoAct
+    resMes: rpObjetos_('Resumen venta y killers'), resCva: rpObjetos_('Resumen venta CVA'), riesgo: rpObjetos_(PRI_HOJA), combos: rpObjetos_('Combos candidatos'), buzon: buzon, turno: turno, autoLatido: autoLatido, autoAct: autoAct
   };
 }
 
