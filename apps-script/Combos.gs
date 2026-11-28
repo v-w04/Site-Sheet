@@ -200,7 +200,7 @@ function cmbLeerPrevias_() {
 function combosCandidatosActualizar(silencio) {
   silencio = silencio === true;
   var lock = LockService.getScriptLock();
-  if (!lock.tryLock(silencio ? VD_LOCK_MS : 60000)) { cmbAviso_(silencio, 'Combos', 'Otra corrida tiene el candado. Espera un minuto y vuelve a intentar.', 'aviso'); return; }
+  if (!lock.tryLock(silencio ? VD_LOCK_MS : 60000)) { cmbAviso_(silencio, 'Combos', 'Otra corrida tiene el candado. Espera un minuto y vuelve a intentar.', silencio ? 'ok' : 'aviso'); return; }   // sola: el candado ocupado es normal, no ensucia Salud; la siguiente hora lo reintenta
   try {
     var d = cmbLeerDatos_();
     if (!d.ventasOk) { cmbAviso_(silencio, 'Combos', 'No hay datos en "Ventas 30 dias". Corre primero 📈 Ventas › Bajar ventas 30 dias.', 'aviso'); return; }
@@ -270,7 +270,7 @@ function combosDepurar(silencio) {
     reescribirHoja_(h, CMB_ENC_DEP, filas, { vacioOk: true, texto: ['SKU 1', 'SKU 2', 'SKU 3', 'SKU 4'] });
     vdSetProp_('CMB_DEP_FIRMA', firmaD);
     logOk_(CMB_ETAPA, 'Combos depurados: ' + filas.length + ' con SI' + (silencio ? ' (automatico)' : '')); flushLog_();
-    cmbAviso_(silencio, 'Combos depurados', filas.length ? filas.length + ' combo(s) con SI pasaron a "Combos depurados": copia las columnas SKU 1, SKU 2, SKU 3 (y SKU 4) y pégalas en la pestaña de combos del site.' : 'Aún no hay ningún SI en DECISION de "Combos candidatos".', filas.length ? 'ok' : 'aviso');
+    cmbAviso_(silencio, 'Combos depurados', filas.length ? filas.length + ' combo(s) con SI pasaron a "Combos depurados": copia las columnas SKU 1, SKU 2, SKU 3 (y SKU 4) y pégalas en la pestaña de combos del site.' : 'Aún no hay ningún SI en DECISION de "Combos candidatos".', filas.length || silencio ? 'ok' : 'aviso');   // sola: aun sin SI no es un aviso (no ensucia Salud)
   } catch (e) {
     logErr_(CMB_ETAPA, 'Combos depurados: ' + String(e.message || e).split('\n')[0]); flushLog_();
     cmbAviso_(silencio, 'Combos', 'No se pudo: ' + String(e.message || e).split('\n')[0], 'error');

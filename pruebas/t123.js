@@ -64,8 +64,8 @@ props['CMB_ULT'] = String(Date.now() - 25 * 3600000); escrituras.length = 0; R('
 t(eC() === 1, 'pasadas 24 h se refresca la hoja aunque la lista sea la misma');
 // candado ocupado y sin Ventas 30 dias: no truena, no abre ventanas
 lockLibre = false; info.length = 0; dias.length = 0; R('cmbProgramado_()');
-t(info.length === 0 && dias.some(d => /candado/.test(d)), 'candado ocupado: solo Log, sin ventana'); lockLibre = true;
-delete libro['Ventas 30 dias']; escrituras.length = 0; dias.length = 0; R('cmbProgramado_()');
+t(info.length === 0 && dias.length === 0, 'candado ocupado (automatico): no abre ventana ni ensucia Salud con avisos'); R('combosCandidatosActualizar()'); t(info.length === 1 && /candado/.test(info[0]), 'candado ocupado desde el menu: si avisa con ventana'); lockLibre = true;
+delete libro['Ventas 30 dias']; escrituras.length = 0; dias.length = 0; info.length = 0; R('cmbProgramado_()');
 t(eC() === 0 && dias.some(d => /Ventas 30 dias/.test(d)) && info.length === 0, 'sin Ventas 30 dias: avisa una vez al dia en el Log y no toca la lista');
 // el menu sigue igual: con ventana
 montar(); info.length = 0; R('combosCandidatosActualizar()');
