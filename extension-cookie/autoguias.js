@@ -29,6 +29,27 @@ async function gaEnPagina(lista, opts) {
     // El Sheet debe haber leido los correos del cliente hace poco: si no, no hay informacion fresca y no se compra nada.
     if (!(Number(lista.lecturaMin) >= 0) || Number(lista.lecturaMin) > 45) { R.error = 'el_sheet_no_ha_leido_correos_del_cliente_hace_poco'; return R; }
     const vistas = opts.vistas || {}, ahoraMs = Date.now();
+    // PESO Y TAMANO (28-nov): con la medida de UNA pieza (largo, ancho, alto, peso) x la cantidad se calcula cuantas guias hacen falta. Limites: hoja "Reglas de envio" del Sheet
+    // (lista.reglasEnvio). Si no llegan, nivel 1 (20 kg y caja de 45 cm por lado). Si hace falta mas de una guia, no se compra sola: las generas tu en Seller Center.
+    const rg0 = lista.reglasEnvio || {};
+    const reglas = { nivel: Number(rg0.nivel) || 1, pesoMax: Number(rg0.pesoMax) || 0, ladoMax: Number(rg0.ladoMax) || 0, volMax: Number(rg0.volMax) || 0 };
+    if (!(reglas.pesoMax > 0) && !(reglas.ladoMax > 0) && !(reglas.volMax > 0)) { reglas.nivel = 1; reglas.pesoMax = 20; reglas.ladoMax = 45; reglas.volMax = 0; }
+    // <planGuias>
+    // u = {L, W, H, KG} de UNA pieza (cm y kg enteros), n = piezas del pedido. Devuelve {guias, porGuia, motivo}: guias = cuantas guias, porGuia = piezas por guia (la mayor, repartidas parejo).
+    const planGuias = (u, n, rg) => {
+      const L = Number(u.L), W = Number(u.W), H = Number(u.H), KG = Number(u.KG), total = Math.floor(Number(n));
+      if (!(L > 0 && W > 0 && H > 0 && KG > 0) || !(total >= 1)) return null;
+      const lims = [];
+      if (rg.pesoMax > 0) lims.push({ k: Math.floor(rg.pesoMax / KG), m: 'peso: ' + KG + ' kg cada una, maximo ' + rg.pesoMax + ' kg por guia' });
+      if (rg.ladoMax > 0) lims.push({ k: [L, W, H].reduce((a, d) => a * Math.floor(rg.ladoMax / d), 1), m: 'tamano: ' + L + 'x' + W + 'x' + H + ' cm cada una, la caja no pasa de ' + rg.ladoMax + 'x' + rg.ladoMax + 'x' + rg.ladoMax + ' cm' });
+      if (rg.volMax > 0) lims.push({ k: Math.floor(rg.volMax / (L * W * H)), m: 'volumen: ' + (L * W * H) + ' cm3 cada una, maximo ' + rg.volMax + ' cm3 por guia' });
+      if (!lims.length) return null;
+      const peor = lims.reduce((a, b) => (b.k < a.k ? b : a));
+      const maxK = Math.max(1, peor.k);
+      const guias = Math.ceil(total / maxK);
+      return { guias, porGuia: Math.ceil(total / guias), motivo: peor.k < 1 ? 'cada pieza ya excede el limite (' + peor.m + ')' : peor.m };
+    };
+    // </planGuias>
 
     // 1) esperar a que la pagina termine de cargar su lista (ella misma la pide al abrir)
     const t0 = Date.now();
@@ -104,6 +125,18 @@ async function gaEnPagina(lista, opts) {
         }
       }
       if (dims.length < 4 || dims.some(d => !(parseInt(d.value, 10) > 0))) { R.sinMedidas.push({ po, sku: String(p.sku || ''), producto: String(p.producto || '') }); salta('sin medidas', po); continue; }
+      // Peso y tamano (28-nov): un pedido de varias piezas de UN producto cuya caja junta pasa el limite necesita varias guias; no sale solo. Un pedido cancelado no cuenta.
+      if (!row.classList.contains('canc-ok')) {
+        const prG = (WG.precios || {})[po], unaLinea = !!prG && Array.isArray(prG.lineas) && prG.lineas.length === 1, nG = unaLinea ? Number(prG.lineas[0].cantidad) || 0 : 0;
+        if (nG >= 2) {
+          const u = {}; dims.forEach(d => { u[d.getAttribute('data-k')] = parseInt(d.value, 10); });
+          const pl = planGuias(u, nG, reglas);
+          if (pl && pl.guias > 1) {
+            R.grandes.push({ po, sku: String(p.sku || '').slice(0, 60), producto: String(p.producto || '').slice(0, 80), piezas: nG, guias: pl.guias, porGuia: pl.porGuia, motivo: String(pl.motivo).slice(0, 90) });
+            salta('hace falta mas de una guia por peso o tamano (' + pl.guias + ' guias): las generas tu en Seller Center', po); continue;
+          }
+        }
+      }
       if (yaIntentadas.has(po)) { salta('ya se intento hoy (no se repite)', po); continue; }
       const cancOdoo = row.classList.contains('canc-ok');
       if (cancOdoo && !enviar.has(po)) { salta('cancelada en Odoo pero sin permiso del Sheet (el Sheet no la valida)', po); continue; }

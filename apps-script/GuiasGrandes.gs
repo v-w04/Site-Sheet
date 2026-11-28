@@ -13,6 +13,11 @@
  *      ve el pedido con guia ("ya tiene guia"), usa el mismo boton de la pagina que marca enviados SIN comprar nada, y avisa en
  *      guias_grandes_resultado -> la fila pasa a ENVIADO. Si la pagina todavia no ve las guias, la fila lo dice y se reintenta.
  *
+ *  28-nov (ella: "no solo por cantidad sino por peso y volumen"): ademas de las MUCHAS PIEZAS (mas de GG_MAX_PIEZAS), la extension calcula con las medidas
+ *  de UNA pieza (largo x ancho x alto x peso que muestra Guias del site) x la cantidad cuantas guias hacen falta segun los limites de la hoja "Reglas de envio"
+ *  (nivel activo: 1 = 20 kg y caja de 45x45x45 cm; nivel 2 = 30 kg y 150,000 cm3). Si hace falta mas de una guia, el pedido no sale solo: llega a esta hoja con
+ *  el plan ("5 guias de 2 piezas") en las columnas GUIAS NECESARIAS y QUE HACER.
+ *
  *  Nada de esto cancela NADA en Walmart. Marcar enviado es lo que la pagina ya hacia; aqui solo se hace cuando ella da la casilla.
  *  La hoja nunca se borra: ella llena GUIAS LISTAS y NOTAS; el script solo escribe sus columnas, ubicadas por encabezado.
  */
@@ -21,38 +26,90 @@ var GG_HOJA = 'Guias grandes';
 var GG_ETAPA = 'GUIAS_GRANDES';
 var GG_MAX_PIEZAS = 5;                 // MAS de esto de un mismo producto: la guia NO sale sola (la extension lo recibe en guias_lista)
 var GG_TOPE_FILAS = 40;                // pedidos que se anotan por reporte (si hay mas, algo raro: se anotan 40 y se avisa)
-var GG_ENC = ['ESTADO', 'ORDEN DE COMPRA', 'SKU', 'PRODUCTO', 'PIEZAS', 'DETECTADO', 'QUE HACER'];   // las escribe el script
+var GG_ENC = ['ESTADO', 'ORDEN DE COMPRA', 'SKU', 'PRODUCTO', 'PIEZAS', 'DETECTADO', 'QUE HACER', 'GUIAS NECESARIAS'];   // las escribe el script
+// 28-nov: limites por guia (peso y tamano). Dos niveles guardados; rige el que tenga ACTIVO = SI. Ella los edita en la hoja.
+var GG_REGLAS_HOJA = 'Reglas de envio';
+var GG_REGLAS_ENC = ['NIVEL', 'ACTIVO', 'PESO MAX KG', 'LADO MAX CM', 'VOLUMEN MAX CM3', 'NOTA'];
+var GG_REGLAS_BASE = { nivel: 1, pesoMax: 20, ladoMax: 45, volMax: 0 };   // si la hoja falta o no se entiende: nivel 1
+var GG_REGLAS_SEMILLA = [
+  [1, 'SI', 20, 45, '', 'Rige hoy: una guia lleva hasta 20 kg y cabe en una caja de 45 x 45 x 45 cm (medidas de UNA pieza de Odoo x cantidad de la compra).'],
+  [2, 'NO', 30, '', 150000, 'Para pasar a este si el nivel 1 detiene muchos pedidos: hasta 30 kg y 150,000 cm3 por guia. Pon SI aqui y NO en el nivel 1.']
+];
 var GG_CASILLA = 'GUIAS LISTAS';       // casilla tuya: ya generaste las guias en Seller Center
 var GG_NOTAS = 'NOTAS';                // tuya
 var GG_POR_HACER = 'POR HACER', GG_POR_ENVIAR = 'POR ENVIAR', GG_ENVIADO = 'ENVIADO';
 var GG_ALERTA = 'gg-pendientes', GG_ALERTA_FALLO = 'gg-fallo';
 
 /** Pura. Texto de QUE HACER segun el estado. */
-function ggQueHacer_(estado, piezas) {
+function ggQueHacer_(estado, piezas, plan) {
   if (estado === GG_ENVIADO) return 'Listo: ya se marco como enviado en Walmart.';
   if (estado === GG_POR_ENVIAR) return 'Casilla marcada: en la siguiente ronda se marca enviado (si la pagina ya ve sus guias).';
+  if (plan) return 'Genera ' + plan + ' en Seller Center y marca ' + GG_CASILLA + '. Mientras tanto NO sale sola.';
   return 'Genera las guias en Seller Center' + (piezas > 0 ? ' (' + piezas + ' piezas: varias guias)' : '') + ' y marca ' + GG_CASILLA + '. Mientras tanto NO sale sola.';
 }
 
-/** Pura. Pedidos reportados por la extension que SI son nuevos y validos: [{po, sku, producto, piezas}]. existentes = {PO: true}. */
+/** Pura (28-nov). Texto del plan: "5 guias de 2 piezas" / "3 guias de hasta 3 piezas". motivo = que limite manda (peso, tamano...). */
+function ggPlanTexto_(piezas, guias, porGuia, motivo) {
+  var g = Number(guias), k = Number(porGuia), n = Number(piezas);
+  if (!(g > 1) || !(k >= 1)) return '';
+  var t = g + ' guias de ' + (n > 0 && n === g * k ? '' : 'hasta ') + k + (k === 1 ? ' pieza' : ' piezas');
+  var m = String(motivo == null ? '' : motivo).replace(/[\r\n]+/g, ' ').trim().slice(0, 90);
+  return m ? t + ' (' + m + ')' : t;
+}
+
+/** Hoja "Reglas de envio": se crea con sus dos niveles solo si no existe o esta sin filas; despues es de ella (el script no la reescribe). */
+function ggReglasAsegurar_() {
+  var h = peHojaAsegurar_(GG_REGLAS_HOJA, GG_REGLAS_ENC);
+  if (h.getLastRow() < 2) {
+    reescribirHoja_(h, GG_REGLAS_ENC, GG_REGLAS_SEMILLA, { vacioOk: true });
+    try { h.getRange(2, GG_REGLAS_ENC.indexOf('ACTIVO') + 1, GG_REGLAS_SEMILLA.length, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['SI', 'NO'], true).setAllowInvalid(false).build()); } catch (e) {}
+  }
+  return h;
+}
+
+/** Pura. Nivel activo a partir de las filas de la hoja ({NIVEL, ACTIVO, 'PESO MAX KG', ...} por encabezado normalizado). Sin fila SI o con numeros raros: nivel base. */
+function ggReglasLeer_(filas) {
+  var num = function (v) { var n = Number(String(v == null ? '' : v).replace(/[^0-9.]/g, '')); return isFinite(n) && n > 0 ? n : 0; };
+  var si = (filas || []).filter(function (f) { return /^(SI|SÍ|S|1|X|TRUE)$/i.test(String(f['ACTIVO'] == null ? '' : f['ACTIVO']).trim()); });
+  if (!si.length) return { nivel: GG_REGLAS_BASE.nivel, pesoMax: GG_REGLAS_BASE.pesoMax, ladoMax: GG_REGLAS_BASE.ladoMax, volMax: GG_REGLAS_BASE.volMax, base: true };
+  var f = si[0], r = { nivel: num(f['NIVEL']) || 1, pesoMax: num(f['PESO MAX KG']), ladoMax: num(f['LADO MAX CM']), volMax: num(f['VOLUMEN MAX CM3']) };
+  if (!(r.pesoMax > 0) && !(r.ladoMax > 0) && !(r.volMax > 0)) return { nivel: GG_REGLAS_BASE.nivel, pesoMax: GG_REGLAS_BASE.pesoMax, ladoMax: GG_REGLAS_BASE.ladoMax, volMax: GG_REGLAS_BASE.volMax, base: true };
+  return r;
+}
+
+/** Limites vigentes que viajan a la extension (guias_lista). Si algo falla, el nivel base: nunca se queda sin regla. */
+function ggReglas_() {
+  try {
+    ggReglasAsegurar_();
+    var t = peTabla_(GG_REGLAS_HOJA), filas = [];
+    if (t) filas = t.filas.map(function (f) { var o = {}; t.enc.forEach(function (e, i) { var k = normEnc_(e); if (k && o[k] === undefined) o[k] = f[i]; }); return o; });
+    return ggReglasLeer_(filas);
+  } catch (e) {
+    return { nivel: GG_REGLAS_BASE.nivel, pesoMax: GG_REGLAS_BASE.pesoMax, ladoMax: GG_REGLAS_BASE.ladoMax, volMax: GG_REGLAS_BASE.volMax, base: true };
+  }
+}
+
+/** Pura. Pedidos reportados por la extension que SI son nuevos y validos: [{po, sku, producto, piezas, plan}]. existentes = {PO: true}.
+ *  Entra si tiene MAS piezas que maxPiezas, o si la extension calculo que hacen falta varias guias (guias > 1, por peso o tamano). */
 function ggLimpiar_(grandes, maxPiezas, existentes) {
   var vistos = {}, out = [];
   (grandes || []).forEach(function (g) {
     g = g || {};
-    var po = String(g.po == null ? '' : g.po).replace(/\D/g, ''), pz = Number(g.piezas);
-    if (!/^\d{9,20}$/.test(po) || !(pz > maxPiezas) || vistos[po] || (existentes && existentes[po])) return;
+    var po = String(g.po == null ? '' : g.po).replace(/\D/g, ''), pz = Number(g.piezas), gu = Math.floor(Number(g.guias)), pg = Math.floor(Number(g.porGuia));
+    var variasGuias = gu > 1 && gu <= 200 && pg >= 1 && pz >= 2 && pz <= 100000;
+    if (!/^\d{9,20}$/.test(po) || !(pz > maxPiezas || variasGuias) || vistos[po] || (existentes && existentes[po])) return;
     vistos[po] = true;
-    out.push({ po: po, sku: String(g.sku || '').slice(0, 60), producto: String(g.producto || '').slice(0, 80), piezas: pz });
+    out.push({ po: po, sku: String(g.sku || '').slice(0, 60), producto: String(g.producto || '').slice(0, 80), piezas: pz, plan: variasGuias ? ggPlanTexto_(pz, gu, pg, g.motivo) : '' });
   });
   return out;
 }
 
 /** Pura. Siguiente estado de una fila segun su casilla: {estado, texto} o null si no cambia nada. ENVIADO ya no se mueve. */
-function ggSiguiente_(estado, casilla, piezas) {
+function ggSiguiente_(estado, casilla, piezas, plan) {
   var e = String(estado == null ? '' : estado).trim().toUpperCase();
   if (e === GG_ENVIADO) return null;
   if (casilla === true && e !== GG_POR_ENVIAR) return { estado: GG_POR_ENVIAR, texto: ggQueHacer_(GG_POR_ENVIAR, piezas) };
-  if (casilla !== true && e !== GG_POR_HACER) return { estado: GG_POR_HACER, texto: ggQueHacer_(GG_POR_HACER, piezas) };
+  if (casilla !== true && e !== GG_POR_HACER) return { estado: GG_POR_HACER, texto: ggQueHacer_(GG_POR_HACER, piezas, plan) };
   return null;
 }
 
@@ -77,12 +134,13 @@ function ggLeer_(h) {
   var cPo = m[normEnc_('ORDEN DE COMPRA')];
   if (!cPo) return [];
   var leer = function (enc) { var c = m[normEnc_(enc)]; return c ? h.getRange(2, c, n, 1).getValues() : null; };
-  var po = leer('ORDEN DE COMPRA'), es = leer('ESTADO'), ca = leer(GG_CASILLA), pz = leer('PIEZAS'), out = [];
+  var po = leer('ORDEN DE COMPRA'), es = leer('ESTADO'), ca = leer(GG_CASILLA), pz = leer('PIEZAS'), pl = leer('GUIAS NECESARIAS'), out = [];
   for (var i = 0; i < n; i++) {
     var o = String(po[i][0] == null ? '' : po[i][0]).replace(/\.0+$/, '').replace(/\D/g, '');   // col-fija: lectura de UNA columna ya ubicada por encabezado
     if (!o) continue;
     out.push({ fila: i + 2, po: o, estado: es ? String(es[i][0] || '').trim().toUpperCase() : '',   // col-fija: idem
-      casilla: ca ? (ca[i][0] === true || String(ca[i][0]).trim().toUpperCase() === 'TRUE') : false, piezas: pz ? Number(pz[i][0]) || 0 : 0 });   // col-fija: idem
+      casilla: ca ? (ca[i][0] === true || String(ca[i][0]).trim().toUpperCase() === 'TRUE') : false, piezas: pz ? Number(pz[i][0]) || 0 : 0,   // col-fija: idem
+      plan: pl ? String(pl[i][0] == null ? '' : pl[i][0]).trim() : '' });   // col-fija: idem
   }
   return out;
 }
@@ -94,7 +152,7 @@ function ggSincronizar_() {
   if (!h) { try { extAlertaFijaQuitar_(GG_ALERTA); } catch (e0) {} return res; }
   var filas = ggLeer_(h), m = escrMapaHoja_(h, GG_ENC, 1).col, cE = m[normEnc_('ESTADO')], cQ = m[normEnc_('QUE HACER')];
   filas.forEach(function (f) {
-    var s = ggSiguiente_(f.estado, f.casilla, f.piezas);
+    var s = ggSiguiente_(f.estado, f.casilla, f.piezas, f.plan);
     if (s) { f.estado = s.estado; if (cE) h.getRange(f.fila, cE).setValue(s.estado); if (cQ) h.getRange(f.fila, cQ).setValue(s.texto); }
     if (f.estado === GG_ENVIADO) res.enviados++; else if (f.estado === GG_POR_ENVIAR) res.porEnviar++; else res.porHacer++;
   });
@@ -138,13 +196,14 @@ function ggRecibir_(grandes) {
     poner('PRODUCTO', nuevas.map(function (x) { return x.producto; }));
     poner('PIEZAS', nuevas.map(function (x) { return x.piezas; }));
     poner('DETECTADO', nuevas.map(function () { return ahora; }), true);
-    poner('QUE HACER', nuevas.map(function (x) { return ggQueHacer_(GG_POR_HACER, x.piezas); }));
+    poner('QUE HACER', nuevas.map(function (x) { return ggQueHacer_(GG_POR_HACER, x.piezas, x.plan); }));
+    poner('GUIAS NECESARIAS', nuevas.map(function (x) { return x.plan; }));
     var cC = m[normEnc_(GG_CASILLA)];
     if (cC) { var rc = h.getRange(ini, cC, n, 1); rc.setNumberFormat('0'); rc.insertCheckboxes(); rc.setValues(nuevas.map(function () { return [false]; })); rc.setHorizontalAlignment('center'); }
     SpreadsheetApp.flush();
     agregadas = nuevas.map(function (x) { return x.po; });
     logWarn_(GG_ETAPA, 'Pedidos con MUCHAS PIEZAS (mas de ' + GG_MAX_PIEZAS + ' de un mismo producto): su guia NO sale sola. Genera sus guias en Seller Center y marca ' + GG_CASILLA + ' en la hoja "' + GG_HOJA + '": ' +
-      nuevas.map(function (x) { return x.po + ' (' + x.piezas + ' pzs ' + x.sku + ')'; }).join(', '), { ordenes: agregadas });
+      nuevas.map(function (x) { return x.po + ' (' + x.piezas + ' pzs ' + x.sku + (x.plan ? ' · ' + x.plan : '') + ')'; }).join(', '), { ordenes: agregadas });
     flushLog_();
   }
   ggSincronizar_();
