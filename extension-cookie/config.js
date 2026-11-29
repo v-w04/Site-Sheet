@@ -51,7 +51,7 @@ function pintaOrden() {
     const b = document.createElement('b'); b.textContent = p.nombre + (p.id === ordenYo ? ' (esta)' : '');
     const sm = document.createElement('small'); sm.textContent = (p.activa ? 'prendida' : 'DESACTIVADA · ultima vez ' + hace(p.visto)); if (!p.activa) f.className += ' off';
     t.appendChild(b); t.appendChild(sm);
-    const mover = (d) => { const j = i + d; if (j < 0 || j >= ordenPcs.length) return; const x = ordenPcs.splice(i, 1)[0]; ordenPcs.splice(j, 0, x); pintaOrden(); dice('omsg', 'Falta Guardar orden.'); };
+    const mover = (d) => { const j = i + d; if (j < 0 || j >= ordenPcs.length) return; const x = ordenPcs.splice(i, 1)[0]; ordenPcs.splice(j, 0, x); pintaOrden(); dice('omsg', 'Guardando orden...'); guardaOrden(); };
     const up = document.createElement('button'); up.textContent = '↑'; up.title = 'Subir'; up.disabled = i === 0; up.onclick = () => mover(-1);
     const dn = document.createElement('button'); dn.textContent = '↓'; dn.title = 'Bajar'; dn.disabled = i === ordenPcs.length - 1; dn.onclick = () => mover(1);
     f.appendChild(n); f.appendChild(t); f.appendChild(up); f.appendChild(dn);
@@ -89,13 +89,15 @@ async function cargaOrden() {
   if (r && r.ok) { ordenPcs = r.pcs || []; ordenYo = r.yo || ''; pintaOrden(); dice('omsg', r.quien ? 'Trabaja ahora: ' + r.quien : 'Nadie tiene el turno en este momento.'); }
   else { $('ordl').textContent = ''; dice('omsg', r && r.error === 'falta_url_o_clave' ? 'Primero guarda la URL y la clave.' : 'No pude leer el orden: ' + ((r && r.error) || 'sin respuesta del Sheet') + '.', false); }
 }
-$('og').onclick = async () => {
+// 28-nov: el orden se guarda solo al mover una flecha (antes quedaba como 'Falta Guardar orden' y, si no se daba el boton, el Sheet conservaba el orden viejo)
+async function guardaOrden() {
   if (!ordenPcs.length) return;
   dice('omsg', 'Guardando...');
   const r = await chrome.runtime.sendMessage({ tipo: 'orden_guardar', orden: ordenPcs.map(p => p.id) }).catch(() => null);
   if (r && r.ok) { ordenPcs = r.pcs || ordenPcs; pintaOrden(); dice('omsg', 'Orden guardado. El turno cambia en su siguiente vuelta.', true); }
-  else dice('omsg', 'No se guardo: ' + ((r && r.error) || 'sin respuesta del Sheet'), false);
-};
+  else dice('omsg', 'NO se guardo (el Sheet sigue con el orden anterior): ' + ((r && r.error) || 'sin respuesta del Sheet'), false);
+}
+$('og').onclick = guardaOrden;
 
 // 26-nov: descargar la ultima extension y el actualizador desde GitHub (cualquier PC, sin carpeta de Cowork)
 const REPO_RAW = 'https://raw.githubusercontent.com/v-w04/Site-Sheet/main/';
