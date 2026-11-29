@@ -1,10 +1,10 @@
-// t122: extension 1.11.15 (28-nov, ella): "Ver detalle" se abre SOBRE el panel, dentro de la misma extension (nada de ventana nueva), solo con avisos y que hacer, sin scroll.
+// t122: extension 1.11.16 (28-nov, ella): "Ver detalle" se abre SOBRE el panel, dentro de la misma extension (nada de ventana nueva), solo con avisos y que hacer, sin scroll.
 const fs = require('fs'), path = require('path');
 const dir = path.join(__dirname, '..', 'extension-cookie');
 let ok = 0, bad = 0; const t = (c, m) => { c ? ok++ : (bad++, console.log('FALLA', m)); };
 const rd = f => fs.readFileSync(path.join(dir, f), 'utf8');
 const man = JSON.parse(rd('manifest.json')), pop = rd('popup.html'), pjs = rd('popup.js'), com = rd('estado-comun.js');
-t(man.version === '1.11.15', 'manifest 1.11.15');
+t(man.version === '1.11.16', 'manifest 1.11.16');
 t(man.permissions.includes('tabs'), 'permiso tabs (abrir el Sheet) sigue');
 // ya no hay ventana nueva
 t(!fs.existsSync(path.join(dir, 'detalle.html')) && !fs.existsSync(path.join(dir, 'detalle.js')), 'ya no existen detalle.html ni detalle.js');

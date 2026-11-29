@@ -332,8 +332,9 @@ function ggGuiasSuficientes_(obs, piezas, necesarias) {
 function ggPendientes_() {
   try {
     var h = SpreadsheetApp.getActive().getSheetByName(GG_HOJA);
-    return ggLeer_(h).filter(function (f) { return f.estado !== GG_ENVIADO && f.estado !== GG_POR_ENVIAR && !f.casilla && f.piezas > 0; })
-      .map(function (f) { return { po: f.po, piezas: f.piezas, necesarias: ggNecesarias_(f.plan) }; }).slice(0, 20);
+    // 29-nov: tambien los POR ENVIAR (ya liberados): la extension los lee para ver si Seller Center ya los muestra enviados (se marcaron a mano o por otro lado) y cerrarlos.
+    return ggLeer_(h).filter(function (f) { return f.estado !== GG_ENVIADO && f.piezas > 0 && (f.estado === GG_POR_ENVIAR || !f.casilla); })
+      .map(function (f) { return { po: f.po, piezas: f.piezas, necesarias: ggNecesarias_(f.plan), porEnviar: f.estado === GG_POR_ENVIAR }; }).slice(0, 20);
   } catch (e) { return []; }
 }
 
@@ -344,13 +345,25 @@ function ggRecibirVistas_(p) {
   (Array.isArray(p.vistos) ? p.vistos : []).slice(0, 40).forEach(function (v) {
     v = v || {};
     var po = String(v.po == null ? '' : v.po).replace(/\D/g, '');
-    if (/^\d{9,20}$/.test(po)) vistos.push({ po: po, guias: Math.max(0, Math.floor(Number(v.guias) || 0)), cubiertas: Math.max(0, Math.floor(Number(v.cubiertas) || 0)), estable: v.estable === true });
+    if (/^\d{9,20}$/.test(po)) vistos.push({ po: po, guias: Math.max(0, Math.floor(Number(v.guias) || 0)), cubiertas: Math.max(0, Math.floor(Number(v.cubiertas) || 0)), lineas: Math.max(0, Math.floor(Number(v.lineas) || 0)), enviadas: Math.max(0, Math.floor(Number(v.enviadas) || 0)), estable: v.estable === true });
   });
-  var liberados = [], pos = [], notas = [], h = SpreadsheetApp.getActive().getSheetByName(GG_HOJA);
+  var liberados = [], pos = [], notas = [], enviados = [], h = SpreadsheetApp.getActive().getSheetByName(GG_HOJA);
   if (h && vistos.length) {
     var filas = ggLeer_(h), m = escrMapaHoja_(h, GG_ENC.concat([GG_CASILLA]), 1).col, cC = m[normEnc_(GG_CASILLA)], cQ = m[normEnc_('QUE HACER')];
     var cuando = Utilities.formatDate(new Date(), TZ, 'dd/MM HH:mm');
+    var cE = m[normEnc_('ESTADO')];
     vistos.forEach(function (v) {
+      // 29-nov: Seller Center ya muestra TODAS las guias enviadas (y cubren las piezas): se cierra la fila como ENVIADO.
+      var g = null;
+      filas.forEach(function (x) { if (x.po === v.po && x.estado !== GG_ENVIADO) g = x; });
+      if (g && v.lineas > 0 && v.enviadas === v.lineas && v.cubiertas >= g.piezas && g.piezas > 0) {
+        enviados.push(v.po);
+        if (real && cE) {
+          h.getRange(g.fila, cE).setValue(GG_ENVIADO);
+          if (cQ) h.getRange(g.fila, cQ).setValue('Listo: Seller Center ya muestra las ' + v.guias + ' guias enviadas (' + cuando + ').');
+        }
+        return;
+      }
       var f = null;
       filas.forEach(function (x) { if (x.po === v.po && x.estado !== GG_ENVIADO && x.estado !== GG_POR_ENVIAR && !x.casilla) f = x; });
       if (!f) return;
@@ -366,11 +379,16 @@ function ggRecibirVistas_(p) {
           : d.motivo + ' (' + cuando + '). Cuando esten todas y pasen unos minutos se libera solo; o marca ' + GG_CASILLA + '.');
       }
     });
+    if (real && enviados.length) { SpreadsheetApp.flush(); ggSincronizar_(); }
     if (real && notas.length) {
       SpreadsheetApp.flush();
       ggSincronizar_();   // la casilla pasa a POR ENVIAR y el aviso rojo se actualiza
       if (cQ) notas.forEach(function (n) { h.getRange(n.fila, cQ).setValue(n.texto); });
     }
+  }
+  if (enviados.length) {
+    if (real) { logOk_(GG_ETAPA, 'Cerrados como ENVIADO (Seller Center ya los muestra enviados): ' + enviados.join(', '), { ordenes: enviados }); try { extAlertaFijaQuitar_(GG_ALERTA_FALLO); } catch (eq) {} }
+    else logOk_(GG_ETAPA, 'PRUEBA (no cierra nada): se cerrarian como ENVIADO ' + enviados.join(', '));
   }
   if (liberados.length) {
     if (real) logOk_(GG_ETAPA, 'Liberados solos (Seller Center ya muestra las guias): ' + liberados.join(', '), { ordenes: pos });

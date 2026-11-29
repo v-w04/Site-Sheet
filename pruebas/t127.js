@@ -23,7 +23,7 @@ function montar(filas, modo) {
   const c2 = { console, Number, String, Object, Array, Math, isFinite, RegExp, JSON, Date, TZ: 'x', GG_HOJA: undefined };
   vm.createContext(c2); vm.runInContext(gs, c2);
   c2.csAutorizar_ = () => null; c2.normEnc_ = x => String(x).toUpperCase();
-  c2.escrMapaHoja_ = () => ({ col: { 'GUIAS LISTAS': 9, 'QUE HACER': 7 } });
+  c2.escrMapaHoja_ = () => ({ col: { 'GUIAS LISTAS': 9, 'QUE HACER': 7, 'ESTADO': 1 } });
   c2.ggLeer_ = () => filas.map(f => Object.assign({}, f));
   c2.ggSincronizar_ = () => { calls.sinc++; };
   c2.Utilities = { formatDate: () => '28/11 22:00' };
@@ -52,12 +52,23 @@ M = montar([fila()]); r = M.c2.ggRecibirVistas_({ modo: 'real', vistos: [], erro
 t(M.calls.log.some(x => x[0] === 'warn' && /antibot/.test(x[1])), 'error de la extension: queda como aviso en el Log');
 M = montar([fila()]); M.c2.csAutorizar_ = () => ({ ok: false, error: 'mala_clave' });
 t(M.c2.ggRecibirVistas_({ modo: 'real', vistos: [{ po: '609133311228293', guias: 3, cubiertas: 10, estable: true }] }).error === 'mala_clave' && M.calls.set.length === 0, 'sin clave valida no hace nada');
+// 29-nov: si Seller Center ya muestra todo enviado, la fila se cierra sola
+M = montar([fila({ estado: 'POR ENVIAR', casilla: true })]); r = M.c2.ggRecibirVistas_({ modo: 'real', vistos: [{ po: '609133311228293', guias: 3, cubiertas: 10, lineas: 3, enviadas: 3, estable: true }] });
+t(M.calls.set.some(x => x[0] === 5 && x[1] === 1 && x[2] === 'ENVIADO') && M.calls.set.some(x => x[1] === 7 && /Seller Center ya muestra las 3 guias enviadas/.test(String(x[2]))) && M.calls.sinc >= 1 && M.calls.log.some(l => /Cerrados como ENVIADO/.test(l[1])), 'POR ENVIAR con las 3 guias ya enviadas en Seller Center: pasa a ENVIADO y lo anota');
+M = montar([fila({ estado: 'POR ENVIAR', casilla: true })]); r = M.c2.ggRecibirVistas_({ modo: 'real', vistos: [{ po: '609133311228293', guias: 3, cubiertas: 10, lineas: 3, enviadas: 2, estable: true }] });
+t(!M.calls.set.some(x => x[2] === 'ENVIADO'), 'si falta una guia por enviar: no cierra');
+M = montar([fila({ estado: 'POR ENVIAR', casilla: true })]); r = M.c2.ggRecibirVistas_({ modo: 'real', vistos: [{ po: '609133311228293', guias: 2, cubiertas: 7, lineas: 2, enviadas: 2, estable: true }] });
+t(!M.calls.set.some(x => x[2] === 'ENVIADO'), 'enviadas pero no cubren todas las piezas: no cierra');
+M = montar([fila({ estado: 'POR ENVIAR', casilla: true })]); r = M.c2.ggRecibirVistas_({ modo: 'prueba', vistos: [{ po: '609133311228293', guias: 3, cubiertas: 10, lineas: 3, enviadas: 3, estable: true }] });
+t(M.calls.set.length === 0 && M.calls.log.some(l => /PRUEBA \(no cierra nada\)/.test(l[1])), 'PRUEBA: solo avisa que cerraria, no escribe');
+M = montar([fila({ estado: 'ENVIADO', casilla: true })]); r = M.c2.ggRecibirVistas_({ modo: 'real', vistos: [{ po: '609133311228293', guias: 3, cubiertas: 10, lineas: 3, enviadas: 3, estable: true }] });
+t(M.calls.set.length === 0, 'fila ya ENVIADO: no se toca');
 // ggPendientes_
 const cP = { console, Number, String, Object, Array, Math, isFinite, RegExp, JSON, Date }; vm.createContext(cP); vm.runInContext(gs, cP);
 cP.SpreadsheetApp = { getActive: () => ({ getSheetByName: () => ({}) }) };
 cP.ggLeer_ = () => [fila(), fila({ po: '609000000000001', estado: 'POR ENVIAR', casilla: true }), fila({ po: '609000000000002', estado: 'ENVIADO' }), fila({ po: '609000000000003', piezas: 0 }), fila({ po: '609000000000004', plan: '' })];
 const pe = vm.runInContext('ggPendientes_()', cP);
-t(pe.length === 2 && pe[0].po === '609133311228293' && pe[0].necesarias === 3 && pe[1].necesarias === 0, 'ggPendientes_: solo POR HACER sin casilla y con piezas: ' + JSON.stringify(pe));
+t(pe.length === 3 && pe[0].po === '609133311228293' && pe[0].necesarias === 3 && pe[0].porEnviar === false && pe[1].po === '609000000000001' && pe[1].porEnviar === true && pe[2].necesarias === 0, 'ggPendientes_: POR HACER sin casilla + los POR ENVIAR, con piezas, sin los ENVIADO: ' + JSON.stringify(pe));
 
 // ---- rutas y campos ----
 t(/accion === 'guias_grandes_vistas'\) return json_\(ggRecibirVistas_\(cuerpo\)\)/.test(src('apps-script/WebAPI.gs')), 'ruta guias_grandes_vistas en el Web App');
@@ -86,6 +97,8 @@ const ordenOk = lines => ({ data: { get_orders_getAllOrders: { orderInfo: { purc
   t(x.res.resultados[0].guias === 1 && x.res.resultados[0].cubiertas === 10, 'una guia que cubre todo: 1');
   x = await correr(['609133311228293'], [{ cuerpo: ordenOk([{ poLineStatus: 'Acknowledged', quantity: 5, shipmentInfo: { trackingNo: '1' } }, { poLineStatus: 'Acknowledged', quantity: 5, shipmentInfo: { trackingNo: '1' } }, { poLineStatus: 'Canceled', quantity: 2, shipmentInfo: { trackingNo: '2' } }]) }]);
   t(x.res.resultados[0].guias === 1 && x.res.resultados[0].cubiertas === 10, 'misma guia en 2 lineas cuenta una; lineas canceladas no cuentan');
+  x = await correr(['609133311228293'], [{ cuerpo: ordenOk([{ poLineStatus: 'Shipped', quantity: 3, shipmentInfo: { trackingNo: '243' } }, { poLineStatus: 'Shipped', quantity: 4, shipmentInfo: { trackingNo: '276' } }, { poLineStatus: 'Acknowledged', quantity: 3, shipmentInfo: { trackingNo: '210' } }, { poLineStatus: 'Canceled', quantity: 1, shipmentInfo: { trackingNo: '999' } }]) }]);
+  t(x.res.resultados[0].lineas === 3 && x.res.resultados[0].enviadas === 2, 'cuenta lineas y cuantas ya estan Shipped/Delivered (las canceladas no cuentan): ' + JSON.stringify(x.res.resultados[0]));
   x = await correr(['609133311228293', 'abc', '12'], [{ cuerpo: { data: { get_orders_getAllOrders: { orderInfo: { purchaseOrders: [] } } } } }]);
   t(x.llamadas.length === 1 && x.res.resultados.length === 1 && x.res.resultados[0].error === 'no_encontrado', 'ordenes mal formadas se descartan; pedido que no aparece: no_encontrado');
   x = await correr(['609133311228293'], [{ status: 403, cuerpo: '<html>Request Rejected</html>' }]);
@@ -97,7 +110,7 @@ const ordenOk = lines => ({ data: { get_orders_getAllOrders: { orderInfo: { purc
   t(/lista\.grandesPendientes[\s\S]{0,1800}func: enGuiasGrandes[\s\S]{0,1800}accion: 'guias_grandes_vistas'/.test(bg), 'gaCiclo lee grandesPendientes, corre enGuiasGrandes y reporta guias_grandes_vistas');
   t(/pv\.n === x\.guias && pv\.cub === x\.cubiertas\) \? pv\.desde : ahoraG/.test(bg) && /estable: ahoraG - desde >= GG_ESTABLE_MIN \* 60000/.test(bg), 'estable = mismas guias y piezas durante GG_ESTABLE_MIN minutos');
   const mn = JSON.parse(src('extension-cookie/manifest.json'));
-  t(mn.version === '1.11.15', 'version 1.11.15');
+  t(mn.version === '1.11.16', 'version 1.11.16');
   t(mn.content_scripts.some(c => c.matches.includes('https://em-rastreo-pruebas.pages.dev/*') && c.js.includes('rastreo-espejo.js') && c.run_at === 'document_start'), 'manifest: content script del puente de Rastreo');
   t(mn.host_permissions.includes('https://electronicsmexico.site/*'), 'manifest: permiso del site');
   const esp = src('extension-cookie/rastreo-espejo.js');

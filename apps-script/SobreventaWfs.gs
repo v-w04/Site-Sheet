@@ -16,6 +16,9 @@ var SW_ENC = ['ESTADO WM', 'ENVIO', 'CANAL', 'FECHA VENTA', 'FOLIO', 'STOCK WFS'
 var SW_CACHE_S = 6 * 3600;          // cada cuanto se vuelve a preguntar al site por un pedido
 var SW_DIAS_ESPERA = 3;             // Walmart aun no surte: antes de esto se espera, despues se revisa
 var SW_ETAPA = 'SOBREVENTA';
+var SW_SC_PROP = 'SW_SC';           // 29-nov: lo que la extension vio en Seller Center por pedido 6000: {ref: {e: ESTADO, c: WFS|SELLER, t: ms}}
+var SW_SC_VIVE_MS = 12 * 3600000;   // cuanto vale un dato de Seller Center antes de volver a preguntarlo
+var SW_SC_MAX = 120;                // referencias guardadas (la propiedad del script tiene limite de tamano)
 
 /** Lo que dijo el site de cada referencia: de la cache o consultando lo que falte. {ref: d|null} */
 function swSitio_(refs) {
@@ -93,6 +96,66 @@ function swClasificar_(s, qty, libre, tras, ahoraMs) {
   return ['Walmart no la surte' + (dias !== null ? ' (' + dias + ' d)' : ''), 'Revisar en Seller Center'];
 }
 
+/** Pura. Estado unico de un pedido a partir de los estados de sus lineas en Seller Center: DELIVERED, SHIPPED, CANCELED o el primero que haya. */
+function swEstadoSc_(estados) {
+  var e = (estados || []).map(function (x) { return String(x || '').trim().toUpperCase(); }).filter(Boolean);
+  if (!e.length) return '';
+  if (e.some(function (x) { return x === 'DELIVERED'; })) return 'DELIVERED';
+  if (e.some(function (x) { return x === 'SHIPPED'; })) return 'SHIPPED';
+  if (e.every(function (x) { return /^CANCEL/.test(x); })) return 'CANCELED';
+  return e[0];
+}
+
+/** Lo guardado de Seller Center: {ref: {e, c, t}} (solo lo reciente). */
+function swScLeer_(ahoraMs) {
+  var o = {}; try { o = JSON.parse(sobProp_(SW_SC_PROP) || '{}') || {}; } catch (e) { o = {}; }
+  var out = {}; Object.keys(o).forEach(function (r) { var x = o[r]; if (x && x.e && ahoraMs - Number(x.t) < 7 * 86400000) out[r] = x; });
+  return out;
+}
+
+/** Referencias de la hoja que el site no tiene y Seller Center aun no se ha leido (o ya esta viejo): viajan a la extension. Max 40. */
+function swRefsParaSc_() {
+  try {
+    var h = SpreadsheetApp.getActive().getSheetByName(SW_HOJA);
+    if (!h || h.getLastRow() < 2) return [];
+    var c = colsHoja_(h, ['Documento origen', 'ESTADO WM']), ahora = Date.now(), sc = swScLeer_(ahora), out = [];
+    h.getRange(2, 1, h.getLastRow() - 1, h.getLastColumn()).getValues().forEach(function (f) {
+      var r = String(f[c['Documento origen']] || '').replace(/\.0$/, '').trim().split('-')[0];
+      if (!/^\d{15}$/.test(r) || String(f[c['ESTADO WM']] || '').trim() || out.indexOf(r) >= 0) return;
+      var x = sc[r]; if (x && ahora - Number(x.t) < SW_SC_VIVE_MS) return;
+      out.push(r);
+    });
+    return out.slice(0, 40);
+  } catch (e) { return []; }
+}
+
+/** Web App sobreventa_sc_vistos: la extension lee en Seller Center (solo lectura) el estado de cada pedido. Guarda y vuelve a cruzar la hoja. */
+function swRecibirSc_(p) {
+  var err = csAutorizar_(p); if (err) return err;
+  var ahora = Date.now(), sc = swScLeer_(ahora), nuevos = 0, errG = String(p.error || '').replace(/[\r\n]+/g, ' ').slice(0, 160);
+  (Array.isArray(p.vistos) ? p.vistos : []).slice(0, 60).forEach(function (v) {
+    v = v || {};
+    var r = String(v.ref == null ? '' : v.ref).replace(/\D/g, '');
+    if (!/^\d{15}$/.test(r)) return;
+    var e = swEstadoSc_(v.estados), canal = v.canal === 'WFS' ? 'WFS' : (v.canal === 'SELLER' ? 'SELLER' : '');
+    if (!e) return;
+    sc[r] = { e: e, c: canal, t: ahora }; nuevos++;
+  });
+  var llaves = Object.keys(sc).sort(function (a, b) { return sc[b].t - sc[a].t; }).slice(0, SW_SC_MAX), guardar = {};
+  llaves.forEach(function (r) { guardar[r] = sc[r]; });
+  if (nuevos) {
+    sobSetProp_(SW_SC_PROP, JSON.stringify(guardar));
+    try {
+      var lock = LockService.getScriptLock();
+      if (lock.tryLock(8000)) { try { var r2 = swAnalizar_(); logOk_(SW_ETAPA, 'Seller Center leyo ' + nuevos + ' pedido(s) de sobreventa WFS: ' + swResumen_(r2)); } finally { lock.releaseLock(); } }
+      else logOk_(SW_ETAPA, 'Seller Center leyo ' + nuevos + ' pedido(s) de sobreventa WFS (se cruzan en la siguiente vuelta)');
+    } catch (e1) { logWarn_(SW_ETAPA, 'Cruce con Seller Center: ' + e1.message); }
+  }
+  if (errG) logWarn_(SW_ETAPA, 'No pude leer sobreventa WFS en Seller Center: ' + errG);
+  flushLog_();
+  return { ok: true, guardados: nuevos };
+}
+
 /** Lee la hoja, cruza todo y escribe las columnas de analisis. Devuelve {n, porQue:{QUE PASO: n}}. */
 function swAnalizar_() {
   var h = SpreadsheetApp.getActive().getSheetByName(SW_HOJA);
@@ -109,6 +172,12 @@ function swAnalizar_() {
   });
   var sitio = {};
   try { sitio = swSitio_(refs); } catch (e) { logWarn_(SW_ETAPA, 'Sin respuesta del site: ' + e.message); }
+  // 29-nov: lo que el site no tiene (null/undefined) se completa con lo que la extension leyo en Seller Center
+  var scDatos = swScLeer_(Date.now());
+  refs.forEach(function (r) {
+    var x = scDatos[r];
+    if (x && !sitio[r]) sitio[r] = { estatus: x.e, norm: /^CANCEL/.test(x.e) ? 'cancelada' : '', canal: x.c === 'SELLER' ? 'seller' : 'fulfillment', envio: 'Seller Center', fecha: '', folio: '', sc: true };
+  });
   var stock = swStockOdoo_(ubic, skus), tras = swTraslados_(ubic);
   // el stock WFS se reparte de la salida mas vieja a la mas nueva
   var orden = datos.map(function (f, i) { return i; }).sort(function (a, b) {

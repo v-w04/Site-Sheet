@@ -663,6 +663,52 @@ async function enSellerApi(pend) {
 // Pestaña para leer: una de Seller Center ya abierta (no se mueve ni se cierra) o una propia (en una ventana existente, o minimizada si Chrome no tiene ventana).
 // 28-nov: SOLO LECTURA. Corre DENTRO de la pestana de Seller Center (mundo MAIN, con tu sesion). Cuenta cuantas guias (etiquetas) tiene ya cada orden de compra:
 // pide el detalle del pedido (el mismo que abre la pagina al darle clic) y cuenta las lineas que ya traen numero de guia. Sin variables de fuera (executeScript).
+// 29-nov: SOLO LECTURA. Estado en Seller Center de pedidos de sobreventa WFS (numero de pedido 6000...). Mismo canal que enGuiasGrandes: GraphQL de la propia pagina.
+// Busca con orderNumber + fulfilmentType WFS (y si no sale, Seller). No guarda ni cambia nada en Walmart.
+async function enWfsEstados(refs) {
+  const esperar = ms => new Promise(r => setTimeout(r, ms));
+  const cookie = n => { const m = document.cookie.match(new RegExp('(?:^|; )' + n + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : null; };
+  const hex = n => Array.from(crypto.getRandomValues(new Uint8Array(n))).map(b => b.toString(16).padStart(2, '0')).join('');
+  const lista = (Array.isArray(refs) ? refs : []).map(String).filter(x => /^\d{15}$/.test(x)).slice(0, 40);
+  const R = { sesion: false, antibot: false, resultados: [] };
+  let tm = {};
+  for (let i = 0; i < 12; i++) {
+    try { const d = JSON.parse(localStorage.getItem('TMX_DATA') || '{}'); const ev = Object.keys(d)[0]; tm = { id: ev && d[ev] && d[ev].tmxId, ev }; } catch (e) { tm = {}; }
+    if (cookie('XSRF-TOKEN') && tm.id) break;
+    await esperar(1000);
+  }
+  if (!cookie('XSRF-TOKEN') || !tm.id) return R;
+  R.sesion = true;
+  const OP = 'get_orders_getAllOrders';
+  const QL = 'query get_orders_getAllOrders($params: SearchParams) { get_orders_getAllOrders(searchParams: $params) { orderInfo { purchaseOrders { purchaseOrderId customerOrderId poLines { poLineStatus quantity } } } } }';
+  const preguntar = async (ref, canal) => {
+    const h = { accept: 'application/json', 'content-type': 'application/json', 'wm_aurora.locale': 'es-MX', 'wm_aurora.market': 'MX', 'wm_svc.name': 'API',
+                'wm_qos.correlation_id': crypto.randomUUID(), 'x-xsrf-token': cookie('XSRF-TOKEN'), 'wm_aurora.tmxid': tm.id, 'wm_aurora.tmxevent': tm.ev,
+                traceparent: '00-' + hex(16) + '-' + hex(8) + '-00', pxqueryname: OP, 'wm_aurora.timezone': '-06:00' };
+    for (const k of Object.keys(h)) if (h[k] == null) delete h[k];
+    const r = await fetch('/aurora/v2/auroraOrderService/gql', { method: 'POST', credentials: 'include', headers: h,
+      body: JSON.stringify({ query: QL, variables: { params: { orderGroups: 'All', orderNumber: ref, fulfilmentType: [canal] } } }) });
+    const txt = await r.text();
+    let j = null; try { j = JSON.parse(txt); } catch (e) { j = null; }
+    if (r.status === 403 || /perimeterx|px-captcha|access denied|request rejected/i.test(j ? '' : txt)) return { antibot: true };
+    const pos = j && j.data && j.data[OP] && j.data[OP].orderInfo && j.data[OP].orderInfo.purchaseOrders;
+    return { pos: Array.isArray(pos) ? pos.filter(p => String(p.customerOrderId || '').replace(/\s+/g, '') === ref) : [] };
+  };
+  for (const ref of lista) {
+    const it = { ref, canal: '', estados: [], error: '' };
+    try {
+      let x = await preguntar(ref, 'WFS'); it.canal = 'WFS';
+      if (!x.antibot && !x.pos.length) { await esperar(400); x = await preguntar(ref, 'Seller'); it.canal = 'SELLER'; }
+      if (x.antibot) { R.antibot = true; it.error = 'antibot'; }
+      else if (!x.pos.length) { it.error = 'no_encontrado'; it.canal = ''; }
+      else x.pos.forEach(p => (p.poLines || []).forEach(l => { if (l && l.poLineStatus) it.estados.push(String(l.poLineStatus)); }));
+    } catch (e) { it.error = 'falla'; }
+    R.resultados.push(it);
+    if (R.antibot) break;
+    await esperar(600);
+  }
+  return R;
+}
 async function enGuiasGrandes(ordenes) {
   const esperar = ms => new Promise(r => setTimeout(r, ms));
   const cookie = n => { const m = document.cookie.match(new RegExp('(?:^|; )' + n + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : null; };
@@ -680,7 +726,7 @@ async function enGuiasGrandes(ordenes) {
   const OP = 'get_orders_getAllOrders';
   const QL = 'query get_orders_getAllOrders($params: SearchParams) { get_orders_getAllOrders(searchParams: $params) { orderInfo { purchaseOrders { purchaseOrderId poLines { lineId poLineStatus quantity shipmentInfo { trackingNo } } } } } }';
   for (const po of pos) {
-    const it = { po, guias: 0, cubiertas: 0, error: '' };
+    const it = { po, guias: 0, cubiertas: 0, lineas: 0, enviadas: 0, error: '' };
     try {
       const h = { accept: 'application/json', 'content-type': 'application/json', 'wm_aurora.locale': 'es-MX', 'wm_aurora.market': 'MX', 'wm_svc.name': 'API',
                   'wm_qos.correlation_id': crypto.randomUUID(), 'x-xsrf-token': cookie('XSRF-TOKEN'), 'wm_aurora.tmxid': tm.id, 'wm_aurora.tmxevent': tm.ev,
@@ -701,6 +747,7 @@ async function enGuiasGrandes(ordenes) {
             const tr = l && l.shipmentInfo && l.shipmentInfo.trackingNo;
             if (!tr || /^cancel+ed$/i.test(String(l.poLineStatus || ''))) return;
             vistas.add(String(tr)); it.cubiertas += Number(l.quantity) || 0;
+            it.lineas++; if (/^(shipped|delivered)$/i.test(String(l.poLineStatus || ''))) it.enviadas++;   // 29-nov: Seller Center ya lo muestra enviado
           });
           it.guias = vistas.size;
         }
@@ -1458,12 +1505,26 @@ async function gaCiclo(forzar, soloPrueba, manualReal) {
           const pv = obsP[x.po];
           const desde = (pv && pv.n === x.guias && pv.cub === x.cubiertas) ? pv.desde : ahoraG;
           obsN[x.po] = { n: x.guias, cub: x.cubiertas, desde };
-          vistos.push({ po: x.po, guias: x.guias, cubiertas: x.cubiertas, estable: ahoraG - desde >= GG_ESTABLE_MIN * 60000 });
+          vistos.push({ po: x.po, guias: x.guias, cubiertas: x.cubiertas, lineas: x.lineas || 0, enviadas: x.enviadas || 0, estable: ahoraG - desde >= GG_ESTABLE_MIN * 60000 });
         });
         await chrome.storage.local.set({ gaGrandesObs: obsN });
         await llamarSheet(url, { accion: 'guias_grandes_vistas', clave: g.clave, modo, vistos, error: gv.sesion === false ? 'sin_sesion_de_walmart' : (gv.antibot ? 'antibot' : '') });
       }
     } catch (eGv) { try { await llamarSheet(url, { accion: 'guias_grandes_vistas', clave: g.clave, modo, vistos: [], error: String((eGv && eGv.message) || eGv).slice(0, 150) }); } catch (eGv2) {} }
+    // 29-nov: sobreventa WFS que el site no tiene: lee en Seller Center (SOLO LECTURA) el estado real de cada pedido y lo manda al Sheet, que lo cruza y escribe QUE PASO / ACCION.
+    try {
+      const refsSv = (Array.isArray(lista.sobreventaRefs) ? lista.sobreventaRefs : []).map(String).filter(x => /^\d{15}$/.test(x)).slice(0, 40);
+      if (refsSv.length && !res.error) {
+        await estadoGA(true, 'Revisando en Seller Center ' + refsSv.length + ' pedidos de sobreventa WFS...', true);
+        const ps = await scPestanaApi(false);
+        let rs = null;
+        try { rs = await conTope(chrome.scripting.executeScript({ target: { tabId: ps.tabId }, world: 'MAIN', func: enWfsEstados, args: [refsSv] }), 4 * 60000); }
+        finally { if (ps.propia) { try { if (ps.winId) await chrome.windows.remove(ps.winId); else await chrome.tabs.remove(ps.tabId); } catch (eCs) {} } }
+        const sv = (rs && rs[0] && rs[0].result) || { sesion: false, antibot: false, resultados: [] };
+        const vistosSv = (sv.resultados || []).filter(x => x && !x.error && x.estados && x.estados.length).map(x => ({ ref: x.ref, canal: x.canal, estados: x.estados.slice(0, 20) }));
+        await llamarSheet(url, { accion: 'sobreventa_sc_vistos', clave: g.clave, vistos: vistosSv, error: sv.sesion === false ? 'sin_sesion_de_walmart' : (sv.antibot ? 'antibot' : '') });
+      }
+    } catch (eSv) { try { await llamarSheet(url, { accion: 'sobreventa_sc_vistos', clave: g.clave, vistos: [], error: String((eSv && eSv.message) || eSv).slice(0, 150) }); } catch (eSv2) {} }
     const nSal = Object.keys(res.saltados || {}).reduce((a, k) => a + (res.saltados[k] || []).length, 0);
     const txt = res.error ? 'No se compro: ' + res.error + (res.detalle ? ' (' + res.detalle + ')' : '')
       : (res.modo === 'real' ? (res.resultados.ok || 0) + ' con guia y enviados' + (res.resultados.pend ? ', ' + res.resultados.pend + ' con guia pagada sin marcar (abre Guias: Reintentar marcar)' : '') + (res.resultados.mal ? ', ' + res.resultados.mal + ' sin guia' : '')
