@@ -125,8 +125,8 @@ t(ag.length === 1 && h.rows[1][c2('ORDEN DE COMPRA')] === '609132000000009' && !
 // ---------------- integracion con GuiasAuto.gs y el Web App ----------------
 const src = n => fs.readFileSync(path.join(__dirname, '..', 'apps-script', n), 'utf8');
 t(/guias_grandes_resultado'\) return json_\(ggRecibirResultado_/.test(src('WebAPI.gs')), 'ruta guias_grandes_resultado en el Web App');
-t(/maxPiezas: GG_MAX_PIEZAS, reglasEnvio: ggReglas_\(\), grandesListos: ggListosPorEnviar_\(\)/.test(src('GuiasAuto.gs')) && /ggRecibir_\(c\.grandes\)/.test(src('GuiasAuto.gs')), 'guias_lista manda maxPiezas y grandesListos; guias_reporte recibe grandes');
-t(/\['Guias grandes',\s+'WALMART'/.test(src('Organizar.gs')) && /'Cancelada en camino', 'Guias grandes', 'Reglas de envio'\]/.test(src('Organizar.gs')), 'registrada en Organizar (indice) y como hoja que ella llena');
+t(/maxPiezas: GG_MAX_PIEZAS, reglasEnvio: ggReglas_\(\), topesProducto: ggTopes_\(\), grandesListos: ggListosPorEnviar_\(\)/.test(src('GuiasAuto.gs')) && /ggRecibir_\(c\.grandes\)/.test(src('GuiasAuto.gs')), 'guias_lista manda maxPiezas y grandesListos; guias_reporte recibe grandes');
+t(/\['Guias grandes',\s+'WALMART'/.test(src('Organizar.gs')) && /'Cancelada en camino', 'Guias grandes', 'Reglas de envio', 'Topes por producto'\]/.test(src('Organizar.gs')), 'registrada en Organizar (indice) y como hoja que ella llena');
 t(/ggResumen_\(\)/.test(src('Reporte.gs')), 'el Reporte la cuenta');
 
 // ---------------- extension: background.js ----------------
@@ -178,7 +178,7 @@ function mundo(opt) {
   const llamadasMarcar = w.log.exec.filter(e => e.func.name === 'gaMarcarListos').length;
   t(llamadasMarcar === 3, 'maximo 3 intentos al dia por pedido: ' + llamadasMarcar);
   // manifest
-  t(JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')).version === '1.11.11', 'extension 1.11.11 (t100)');
+  t(JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')).version === '1.11.12', 'extension 1.11.12 (t100)');
   t(!/\btope\b/i.test(gaSrc.replace(/\/\/.*$/gm, '')), 'autoguias.js sigue sin logica de tope por corrida');
   console.log(bad ? ('FALLAN ' + bad + ' (ok ' + ok + ')') : ('t100 ok ' + ok)); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('FALLA excepcion', e && e.stack || e); process.exit(1); });

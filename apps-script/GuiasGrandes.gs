@@ -57,6 +57,53 @@ function ggPlanTexto_(piezas, guias, porGuia, motivo) {
   return m ? t + ' (' + m + ')' : t;
 }
 
+// 28-nov (ella, de lo que le dijeron en el chat: "la 320 solo 2 pza porque luego esta muy pesado; la pantalla de 58 tambien 2"): TOPES POR PRODUCTO.
+// Hoja "Topes por producto": si el SKU del pedido contiene el texto de BUSCAR EN SKU, ese tope de piezas por guia manda sobre el calculo general de peso y tamano.
+var GG_TOPES_HOJA = 'Topes por producto';
+var GG_TOPES_ENC = ['BUSCAR EN SKU', 'PIEZAS MAX POR GUIA', 'ACTIVO', 'NOTA'];
+var GG_TOPES_SEMILLA = [
+  ['PBSTAGE320', 2, 'SI', 'JBL PartyBox Stage 320 (sola y con bateria): solo 2 por guia, pesa mucho.'],
+  ['PARTYBOX320', 2, 'SI', 'JBL PartyBox 320 + Battery 400: solo 2 por guia.'],
+  ['PARTYBOX', 2, 'SI', 'Bocinas JBL PartyBox (710, 720, Ultimate, On The Go, Go): maximo 3 o 2; empiezo en 2. Sube a 3 si te sirve (la 320 se queda en 2 porque manda el tope mas bajo).'],
+  ['PBCLUB120', 2, 'SI', 'JBL PartyBox Club 120 (sola): maximo 2 por guia por ahora.'],
+  ['CLUB120CON', 2, 'SI', 'Combo Club 120 + bateria: maximo 2 por guia por ahora.'],
+  ['PBENCORE', 2, 'SI', 'JBL PartyBox Encore (Essential, 2, 2 Plus): maximo 2 por guia por ahora.'],
+  ['HIS-58QD50R', 2, 'SI', 'Pantalla Hisense 58 pulgadas QD50: 2 por guia.'],
+  ['HIS-58R6E3', 2, 'SI', 'Pantalla Hisense 58 pulgadas R6: 2 por guia.'],
+  ['QUA-Q58N24', 2, 'SI', 'Television Quaroni 58 pulgadas: 2 por guia.']
+];
+
+/** Hoja "Topes por producto": se crea con sus filas solo si no existe o esta sin filas; despues es de ella. */
+function ggTopesAsegurar_() {
+  var h = peHojaAsegurar_(GG_TOPES_HOJA, GG_TOPES_ENC);
+  if (h.getLastRow() < 2) {
+    reescribirHoja_(h, GG_TOPES_ENC, GG_TOPES_SEMILLA, { vacioOk: true });
+    try { h.getRange(2, GG_TOPES_ENC.indexOf('ACTIVO') + 1, GG_TOPES_SEMILLA.length, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['SI', 'NO'], true).setAllowInvalid(false).build()); } catch (e) {}
+  }
+  return h;
+}
+
+/** Pura. Topes activos [{buscar, max}] a partir de las filas de la hoja (por encabezado normalizado). Texto de menos de 4 letras o tope raro: se ignora (no vaya a atrapar todo). */
+function ggTopesLeer_(filas) {
+  var out = [];
+  (filas || []).forEach(function (f) {
+    var si = /^(SI|SÍ|S|1|X|TRUE)$/i.test(String(f['ACTIVO'] == null ? '' : f['ACTIVO']).trim());
+    var b = String(f['BUSCAR EN SKU'] == null ? '' : f['BUSCAR EN SKU']).trim().toUpperCase(), k = Math.floor(Number(String(f['PIEZAS MAX POR GUIA'] == null ? '' : f['PIEZAS MAX POR GUIA']).replace(/[^0-9.]/g, '')));
+    if (si && b.length >= 4 && k >= 1 && k <= 1000) out.push({ buscar: b.slice(0, 60), max: k });
+  });
+  return out;
+}
+
+/** Topes que viajan a la extension (guias_lista). Si algo falla, lista vacia: queda el calculo general. */
+function ggTopes_() {
+  try {
+    ggTopesAsegurar_();
+    var t = peTabla_(GG_TOPES_HOJA), filas = [];
+    if (t) filas = t.filas.map(function (f) { var o = {}; t.enc.forEach(function (e, i) { var k = normEnc_(e); if (k && o[k] === undefined) o[k] = f[i]; }); return o; });
+    return ggTopesLeer_(filas);
+  } catch (e) { return []; }
+}
+
 /** Hoja "Reglas de envio": se crea con sus dos niveles solo si no existe o esta sin filas; despues es de ella (el script no la reescribe). */
 function ggReglasAsegurar_() {
   var h = peHojaAsegurar_(GG_REGLAS_HOJA, GG_REGLAS_ENC);

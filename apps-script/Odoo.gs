@@ -238,7 +238,10 @@ var COLUMNAS_CATALOGO = [
   ['default_code', 'SKU'],
   ['barcode',      'REFERENCIA'],
   ['name',         'NOMBRE'],
-  ['categ_id',     'CATEGORIA']
+  ['categ_id',     'CATEGORIA'],
+  // 28-nov (ella: "entra a Odoo y baja las medidas para que tengas parametros"): campos de Studio de su Odoo. Los usa Claude para los topes por producto (Topes por producto) y el calculo de guias por peso y tamano.
+  ['x_studio_dimensiones', 'DIMENSIONES CM'],
+  ['x_studio_peso_kg',     'PESO KG']
 ];
 
 /**

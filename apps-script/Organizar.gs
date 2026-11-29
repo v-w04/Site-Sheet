@@ -150,6 +150,7 @@ var ORG_HOJAS = [
   ['PAQUETERIA',           'WALMART', 'Rastreo real de cada guía (Paquetería Dedicada Walmart / FedEx) de los últimos 14 días: se busca hasta ENTREGADO, ROBADO, PERDIDO, DEVUELTO o CANCELADO CLIENTE. Filtra Estado final para abrir caso', 'Extensión (cada 10 min, todo el día)'],
   ['Cancelaciones',        'WALMART', 'Cancelaciones del cliente y sobreventa Pick. Solo crece', 'Auto, cada hora + Menú'],
   ['Guias grandes',       'WALMART', 'Pedidos con muchas piezas, mucho peso o mucho tamaño: la guía NO sale sola; generas las guías en Seller Center (dice cuántas y de cuántas piezas) y marcas GUIAS LISTAS', 'Auto (extensión) + a mano'],
+  ['Topes por producto',  'WALMART', 'Tope de piezas por guía de ciertos productos (PartyBox, pantallas de 58): si el SKU contiene el texto de BUSCAR EN SKU, ese tope manda sobre el cálculo de peso y tamaño', 'A mano (tú ajustas los topes)'],
   ['Reglas de envio',     'WALMART', 'Límites por guía (peso y tamaño de la caja): nivel 1 = 20 kg y 45x45x45 cm; nivel 2 = 30 kg y 150,000 cm3. Rige el que tenga ACTIVO = SI', 'A mano (tú cambias el nivel)'],
   ['Cancelada en camino',  'WALMART', 'Salio y se cancelo en Odoo: seguir el paquete hasta que regrese', 'Auto, con ventas'],
   ['Sobreventa WFS',       'WALMART', 'Salidas WFS sin surtir: QUE PASO y ACCION (site, stock WFS, traslados)', 'Auto, 30 min'],
@@ -749,7 +750,7 @@ function orgClip_(ss) {
  * @return {number} hojas recortadas
  */
 var ORG_SIN_RECORTE = ['Concentrado', 'Inventarios', 'Cotizador', 'Recoleccion Formulario', 'Correo'];
-var ORG_LLENAS_A_MANO = ['Reporte', 'Casos Decidir', 'KAMS', 'KAMS Departamentos', 'Comisiones', 'SKU asignados', 'Precio libre', 'Casos Walmart', 'Estado Killers', 'Republicar', 'Cancelada en camino', 'Guias grandes', 'Reglas de envio'];
+var ORG_LLENAS_A_MANO = ['Reporte', 'Casos Decidir', 'KAMS', 'KAMS Departamentos', 'Comisiones', 'SKU asignados', 'Precio libre', 'Casos Walmart', 'Estado Killers', 'Republicar', 'Cancelada en camino', 'Guias grandes', 'Reglas de envio', 'Topes por producto'];
 var ORG_PROP_RECORTE = 'ORG_RECORTE_DIA';
 
 function orgRecortar_(ss, limiteMs) {

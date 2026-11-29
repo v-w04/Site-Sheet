@@ -34,6 +34,12 @@ async function gaEnPagina(lista, opts) {
     const rg0 = lista.reglasEnvio || {};
     const reglas = { nivel: Number(rg0.nivel) || 1, pesoMax: Number(rg0.pesoMax) || 0, ladoMax: Number(rg0.ladoMax) || 0, volMax: Number(rg0.volMax) || 0 };
     if (!(reglas.pesoMax > 0) && !(reglas.ladoMax > 0) && !(reglas.volMax > 0)) { reglas.nivel = 1; reglas.pesoMax = 20; reglas.ladoMax = 45; reglas.volMax = 0; }
+    // <topeGuias>
+    // Tope de piezas por guia de ciertos productos (hoja "Topes por producto"): si el SKU contiene el texto, manda ese tope (el menor si coinciden varios).
+    const topes = Array.isArray(lista.topesProducto) ? lista.topesProducto : [];
+    const topeDe = (sku, tp) => { const s = String(sku || '').toUpperCase(); let m = 0; (tp || []).forEach(t => { const b = String((t && t.buscar) || '').toUpperCase().trim(), k = Math.floor(Number(t && t.max)); if (b.length >= 4 && k >= 1 && s.indexOf(b) >= 0 && (m === 0 || k < m)) m = k; }); return m; };
+    const planTope = (n, k) => { const guias = Math.ceil(n / k); return { guias, porGuia: Math.ceil(n / guias), motivo: 'limite del producto: maximo ' + k + (k === 1 ? ' pieza' : ' piezas') + ' por guia' }; };
+    // </topeGuias>
     // <planGuias>
     // u = {L, W, H, KG} de UNA pieza (cm y kg enteros), n = piezas del pedido. Devuelve {guias, porGuia, motivo}: guias = cuantas guias, porGuia = piezas por guia (la mayor, repartidas parejo).
     const planGuias = (u, n, rg) => {
@@ -111,6 +117,17 @@ async function gaEnPagina(lista, opts) {
       }
       if (ck.disabled) { salta(wgOdooBloq(po) ? 'sin venta en Odoo' : 'apartado por la pagina', po); continue; }
       if (!(WG.odooEst || {})[po]) { salta('sin estado de Odoo (no se envia sin saber su estatus)', po); continue; }
+      // Tope por producto (28-nov): manda sobre el calculo de peso y tamano y no necesita medidas. Pedido de UNA linea; cancelados exentos.
+      let conTope = false;
+      if (!row.classList.contains('canc-ok')) {
+        const prT = (WG.precios || {})[po], nT = (!!prT && Array.isArray(prT.lineas) && prT.lineas.length === 1) ? Number(prT.lineas[0].cantidad) || 0 : 0, kT = topeDe(p.sku, topes);
+        if (kT >= 1) conTope = true;
+        if (kT >= 1 && nT > kT) {
+          const pt = planTope(nT, kT);
+          R.grandes.push({ po, sku: String(p.sku || '').slice(0, 60), producto: String(p.producto || '').slice(0, 80), piezas: nT, guias: pt.guias, porGuia: pt.porGuia, motivo: pt.motivo });
+          salta('hace falta mas de una guia (limite del producto: ' + kT + ' por guia, ' + pt.guias + ' guias): las generas tu en Seller Center', po); continue;
+        }
+      }
       const dims = Array.from(row.querySelectorAll('.wg-dim'));
       // Caja recordada: solo si Odoo NO tiene la medida, las 4 casillas estan vacias, el pedido es de UNA pieza y esa caja la tecleo una persona antes para ese mismo SKU.
       if (dims.length === 4 && dims.every(d => !String(d.value).trim()) && !(((WG.medidas || {})[p.sku] || {}).ok)) {
@@ -126,7 +143,7 @@ async function gaEnPagina(lista, opts) {
       }
       if (dims.length < 4 || dims.some(d => !(parseInt(d.value, 10) > 0))) { R.sinMedidas.push({ po, sku: String(p.sku || ''), producto: String(p.producto || '') }); salta('sin medidas', po); continue; }
       // Peso y tamano (28-nov): un pedido de varias piezas de UN producto cuya caja junta pasa el limite necesita varias guias; no sale solo. Un pedido cancelado no cuenta.
-      if (!row.classList.contains('canc-ok')) {
+      if (!conTope && !row.classList.contains('canc-ok')) {
         const prG = (WG.precios || {})[po], unaLinea = !!prG && Array.isArray(prG.lineas) && prG.lineas.length === 1, nG = unaLinea ? Number(prG.lineas[0].cantidad) || 0 : 0;
         if (nG >= 2) {
           const u = {}; dims.forEach(d => { u[d.getAttribute('data-k')] = parseInt(d.value, 10); });

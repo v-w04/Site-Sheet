@@ -65,6 +65,6 @@ t(rr.base === true && rr.pesoMax === 20 && rr.ladoMax === 45, 'limites ilegibles
 rr = R('ggReglas_()');   // sin hojas (contexto vacio): no truena y entrega el nivel base
 t(rr.base === true && rr.pesoMax === 20 && rr.ladoMax === 45, 'ggReglas_ sin hoja o con error: nivel base');
 const src = n => fs.readFileSync(path.join(dir, 'apps-script', n), 'utf8');
-t(/\['Reglas de envio',\s+'WALMART'/.test(src('Organizar.gs')) && /'Guias grandes', 'Reglas de envio'\]/.test(src('Organizar.gs')), 'Reglas de envio registrada en el indice y como hoja que ella llena');
+t(/\['Reglas de envio',\s+'WALMART'/.test(src('Organizar.gs')) && /'Guias grandes', 'Reglas de envio', 'Topes por producto'\]/.test(src('Organizar.gs')), 'Reglas de envio registrada en el indice y como hoja que ella llena');
 t(/reglasEnvio: ggReglas_\(\)/.test(src('GuiasAuto.gs')), 'guias_lista manda reglasEnvio');
 console.log(bad ? 'FALLAN ' + bad : 't125 ok ' + ok); process.exit(bad ? 1 : 0);
