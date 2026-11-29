@@ -194,8 +194,8 @@ var ORG_HOJAS = [
   ['_Nombres Cotizacion',  'CONFIG',  'Nombre de cada SKU en la cotización', 'Auto + a mano'],
   ['_CancelOdoo',          'CONFIG', 'Cómo cancela Odoo: modelos, campos y botones', 'Menú'],
 
-  ['Reporte',              'SISTEMA', 'Lo que lleva el reporte del día: una fila por pregunta con respuesta, estado y acción', 'Auto, cada hora + Menú + a mano'],
-  ['Salud',                'SISTEMA', 'Por proceso: ritmo, última buena, último error y estado', 'Auto, cada hora + Menú'],
+  ['Reporte',              'SISTEMA', 'Lo que lleva el reporte del día: una fila por pregunta con respuesta, estado y acción', 'Auto, cada 30 min + Menú + a mano'],
+  ['Salud',                'SISTEMA', 'Por proceso: ritmo, última buena, último error y estado', 'Auto, cada 30 min + Menú'],
   ['Log',                  'SISTEMA', 'Bitácora de todo lo que corre', 'Auto']
 ];
 

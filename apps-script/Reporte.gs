@@ -6,7 +6,7 @@
  *  Una fila por pregunta del reporte (AREA, PREGUNTA) con su RESPUESTA, ESTADO (✅ ⚠️ ❌), ACCION y cuando se
  *  ACTUALIZO. Cuando pides "reporte" se lee ESTA hoja: asi nunca falta un area.
  *
- *  LLENA = AUTO: el script calcula la respuesta solo (cada hora, justo despues de Salud, y desde el menu).
+ *  LLENA = AUTO: el script calcula la respuesta solo (cada ~30 min, justo despues de Salud, y desde el menu).
  *  LLENA = CLAUDE: preguntas que tu agregas; el script no las toca y Claude las responde cuando pides el reporte.
  *  Para agregar una pregunta nueva: escribe una fila al final con AREA y PREGUNTA (LLENA en blanco o CLAUDE).
  *  El script nunca borra ni reordena filas; solo escribe RESPUESTA, ESTADO, ACCION y ACTUALIZADO de las filas AUTO.
@@ -576,7 +576,7 @@ function rpFormato_(h, m) {
   }
 }
 
-/** La llama Salud cada hora (despues de actualizarse). Nunca interrumpe a quien la llama. */
+/** La llama Salud cada ~30 min (despues de actualizarse). Nunca interrumpe a quien la llama. */
 function reporteProgramado_() {
   try { reporteActualizar_(); } catch (e) { logWarn_(RP_ETAPA, 'Reporte: ' + String(e.message || e).split('\n')[0]); }
 }

@@ -11,7 +11,7 @@
  *   ⚠️ se atraso (lleva mas de 3 veces su ritmo, minimo 90 min, sin salir bien) o hubo errores pero ya volvio a salir bien
  *   ❌ el ultimo error es mas nuevo que la ultima corrida buena (o nunca ha salido bien)
  *
- * Se actualiza sola cada hora (la dispara la corrida de inventario) y desde el menu.
+ * Se actualiza sola cada 30 min (la dispara la corrida de inventario, que pasa cada 15) y desde el menu.
  */
 var SALUD = {
   hoja: 'Salud',
@@ -110,9 +110,9 @@ function saludActualizar_() {
   return { filas: filas, resumen: resumen, hoja: h };
 }
 
-/** La llama la corrida de inventario (cada 15 min), tenga o no el candado: actua una vez por hora y nunca la interrumpe.
+/** La llama la corrida de inventario (cada 15 min), tenga o no el candado: actua cada ~30 min (SALUD_CADA_MIN) y nunca la interrumpe.
  *  Antes dependia del minuto (:00-:14) y de agarrar el candado: si el ciclo de ventas lo tenia ocupado, se saltaba horas enteras. */
-var SALUD_PROP_ULTIMA = 'SALUD_ULTIMA_V1', SALUD_CADA_MIN = 50;
+var SALUD_PROP_ULTIMA = 'SALUD_ULTIMA_V1', SALUD_CADA_MIN = 25;   // 25 y no 30: la corrida de inventario pasa cada 15 min, asi que dispara en la 2a pasada (~30 min)
 function saludProgramado_() {
   try {
     var ahora = Date.now(), ult = 0;
