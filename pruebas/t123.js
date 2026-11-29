@@ -19,6 +19,7 @@ const libro = {}, tabla = (enc, filas) => ({ enc: enc.slice(), filas: filas.map(
 ctx.logOk_ = (e, m) => logs.push('OK ' + m); ctx.logErr_ = (e, m) => logs.push('ERR ' + m); ctx.logWarn_ = (e, m) => logs.push('WARN ' + m); ctx.flushLog_ = () => {};
 ctx.VD_LOCK_MS = 20000; let lockLibre = true;
 ctx.LockService = { getScriptLock: () => ({ tryLock: () => lockLibre, releaseLock: () => {} }) };
+ctx.normEnc_ = x => String(x === null || x === undefined ? '' : x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();   // viene de Columnas.gs
 ctx.vdProp_ = k => props[k] || ''; ctx.vdSetProp_ = (k, v) => { props[k] = v; };
 ctx.sha256_ = s => crypto.createHash('sha256').update(s).digest('hex');
 ctx.peTabla_ = n => { const h = libro[n]; if (!h) return null; const pos = {}; h.enc.forEach((x, i) => { if (pos[norm(x)] === undefined) pos[norm(x)] = i; }); return { enc: h.enc, pos, filas: h.filas }; };

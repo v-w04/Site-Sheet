@@ -2,6 +2,7 @@
 const fs = require('fs'), vm = require('vm');
 let ok = 0, bad = 0; const t = (c, m) => { c ? ok++ : (bad++, console.log('FALLA', m)); };
 const ctx = { console, JSON, Date, Object, Array, String, Number, Math, isNaN, isFinite, RegExp }; vm.createContext(ctx);
+ctx.normEnc_ = x => String(x === null || x === undefined ? '' : x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();   // viene de Columnas.gs
 vm.runInContext(fs.readFileSync(__dirname + '/../apps-script/Combos.gs', 'utf8'), ctx);
 const R = c => vm.runInContext(c, ctx);
 t(R('cmbModelo_("JBL-CHARGE6BLKAM-NEG-7441-MSI")') === 'JBL-CHARGE6BLKAM' && R('cmbModelo_("JBL-CHARGE6BLKAM-AZU-7557-MSI-2")') === 'JBL-CHARGE6BLKAM', 'modelo = marca-modelo sin MSI');
@@ -72,6 +73,24 @@ t(libro['Combos reglas'].filas.length === 2 && libro['Combos reglas'].filas[0][0
 R('combosDepurar()');
 const D = libro['Combos depurados'];
 t(D && D.filas.length === 1 && D.filas[0][0] && D.filas[0][2] && D.enc[0] === 'SKU 1', 'depurados: solo el SI, un SKU por columna: ' + JSON.stringify(D && D.filas));
+// 28-nov: columnas para decidir (KAM, departamento/categoria final, comision, neto) y orden por KAM
+t(R('cmbKamRank_("FOTOGRAFIA")') < R('cmbKamRank_("COMPUTACION")') && R('cmbKamRank_("COMPUTACION")') < R('cmbKamRank_("VIDEOJUEGOS")') && R('cmbKamRank_("VIDEOJUEGOS")') < R('cmbKamRank_("AUDIO")') && R('cmbKamRank_("AUDIO")') < R('cmbKamRank_("TV")') && R('cmbKamRank_("TV")') < R('cmbKamRank_("")'), 'orden de KAM: fotografia, computacion, videojuegos, audio, otros, sin KAM');
+const ord = R('cmbOrdenar_([{kam:"AUDIO",minimo:9,ancla:9},{kam:"",minimo:99,ancla:99},{kam:"TV",minimo:5,ancla:5},{kam:"FOTOGRAFIA",minimo:1,ancla:1},{kam:"FOTOGRAFIA",minimo:7,ancla:7},{kam:"COMPUTACION",minimo:3,ancla:3},{kam:"BELLEZA",minimo:2,ancla:2}]).map(f => f.kam + f.minimo).join(",")');
+t(ord === 'FOTOGRAFIA7,FOTOGRAFIA1,COMPUTACION3,AUDIO9,BELLEZA2,TV5,99', 'cmbOrdenar_: por KAM y dentro del KAM por MINIMO: ' + ord);
+const catX = { A1: { cat: 'Laptops', depto: 'Computadoras', publicado: true }, A2: { cat: 'Laptops', depto: 'Computadoras', publicado: true }, A3: { cat: 'Laptops', depto: 'Videojuegos', publicado: true }, A4: { cat: 'Laptops', depto: 'Videojuegos', publicado: false }, A5: { cat: 'Laptops', depto: 'Videojuegos', publicado: false } };
+ctx.catX = catX;
+t(R('cmbDeptoDominante_(catX, "laptops")') === 'Computadoras', 'departamento dominante: el de mas SKU publicados');
+ctx.filaX = [{ regla: 'Laptops', skus: ['A1', 'A3'], piezas: [5, 2], ancla: 5, minimo: 2, precio: 10000 }];
+R('cmbEnriquecer_(filaX, catX, { kams: { "COMPUTADORAS|LAPTOPS": "COMPUTACION" }, comision: { "COMPUTADORAS": 10 } })');
+const fx = ctx.filaX[0];
+t(fx.kam === 'COMPUTACION' && fx.deptoFinal === 'Computadoras' && fx.deptoActual === 'Computadoras / Videojuegos' && fx.catFinal === 'Laptops' && fx.nPiezas === 2 && fx.ventaSuma === 7 && fx.comision === 10 && fx.neto === 9000, 'enriquecer: ' + JSON.stringify(fx));
+ctx.filaY = [{ regla: 'Laptops', skus: ['A1'], piezas: [1], ancla: 1, minimo: 1, precio: 100 }];
+R('cmbEnriquecer_(filaY, catX, {})');
+t(ctx.filaY[0].kam === '' && ctx.filaY[0].comision === '' && ctx.filaY[0].neto === '', 'sin KAM ni comision conocidos: queda vacio, no inventa');
+const cons = R('cmbConservar_([{skus:["A1","A2"],decision:"",nota:"",crudo:{"DEPARTAMENTO FINAL":"Computadoras","CATEGORIA FINAL":"Laptops gamer"}}], [{skus:["A1","A2"]}])');
+t(cons.dec['A1|A2'] && cons.dec['A1|A2'].catFinal === 'Laptops gamer' && cons.dec['A1|A2'].deptoFinal === 'Computadoras' && cons.huerfanas.length === 0, 'conserva la categoria/departamento final que ella cambio a mano');
+t(['KAM', 'DEPARTAMENTO FINAL', 'CATEGORIA FINAL'].every(e => R('CMB_ENC_DEP').indexOf(e) >= 0) && ['KAM', 'DEPARTAMENTO ACTUAL', 'DEPARTAMENTO FINAL', 'CATEGORIA FINAL', 'PIEZAS EN COMBO', 'VENTA 30D SUMA', 'COMISION %', 'NETO ESTIMADO'].every(e => R('CMB_ENC_CAND').indexOf(e) >= 0), 'las columnas nuevas estan en candidatos y depurados');
+t(C().enc.indexOf('KAM') >= 0 && C().filas.length && C().filas[0].length === C().enc.length, 'la hoja de candidatos escribe las columnas nuevas');
 // sin ventas 30 dias: avisa y no escribe
 delete libro['Ventas 30 dias']; const nAntes = C().filas.length; R('combosCandidatosActualizar()');
 t(/Ventas 30 dias/.test(info[info.length - 1]) && C().filas.length === nAntes, 'sin Ventas 30 dias: avisa y no toca la lista');

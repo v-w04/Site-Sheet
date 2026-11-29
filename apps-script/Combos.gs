@@ -20,8 +20,12 @@
  */
 var CMB_HOJA_REGLAS = 'Combos reglas', CMB_HOJA_CAND = 'Combos candidatos', CMB_HOJA_DEP = 'Combos depurados', CMB_ETAPA = 'COMBOS';
 var CMB_ENC_REGLAS = ['ACTIVA', 'CATEGORIA 1', 'CATEGORIA 2', 'CATEGORIA 3', 'PRODUCTOS', 'NOTA'];
-var CMB_ENC_CAND = ['REGLA', 'SKU 1', 'SKU 2', 'SKU 3', 'SKU 4', 'PRODUCTOS', 'PIEZAS 30D', 'ANCLA', 'MINIMO', 'STOCK MIN', 'PRECIO SUMA', 'DECISION', 'NOTA'];
-var CMB_ENC_DEP = ['SKU 1', 'SKU 2', 'SKU 3', 'SKU 4', 'PRODUCTOS', 'PRECIO SUMA', 'ANCLA', 'MINIMO', 'REGLA'];
+var CMB_ENC_CAND = ['REGLA', 'SKU 1', 'SKU 2', 'SKU 3', 'SKU 4', 'PRODUCTOS', 'PIEZAS 30D', 'ANCLA', 'MINIMO', 'STOCK MIN', 'PRECIO SUMA', 'DECISION', 'NOTA',
+  // 28-nov (ella): lo necesario para decidir y para publicar con la categoria correcta. Las dos FINAL se pueden cambiar a mano y se conservan al actualizar.
+  'KAM', 'DEPARTAMENTO ACTUAL', 'DEPARTAMENTO FINAL', 'CATEGORIA FINAL', 'PIEZAS EN COMBO', 'VENTA 30D SUMA', 'COMISION %', 'NETO ESTIMADO'];
+var CMB_ENC_DEP = ['SKU 1', 'SKU 2', 'SKU 3', 'SKU 4', 'PRODUCTOS', 'PRECIO SUMA', 'ANCLA', 'MINIMO', 'REGLA', 'KAM', 'DEPARTAMENTO FINAL', 'CATEGORIA FINAL'];
+/** 28-nov (ella): orden de los KAM para sacar killers; los demas van despues (alfabetico) y lo que no tiene KAM al final. */
+var CMB_KAM_ORDEN = ['FOTOGRAFIA', 'COMPUTACION', 'VIDEOJUEGOS', 'AUDIO'];
 var CMB_OPC = { top: 8, minAncla: 3, minComp: 1, maxPorRegla: 30, semillas: 12 };
 
 /** Pura. SKU -> modelo: sin -MSI ni -MSI-n, primeras dos partes (marca-modelo). Dos colores del mismo modelo = mismo modelo. */
@@ -124,7 +128,8 @@ function cmbConservar_(previas, nuevas) {
   (previas || []).forEach(function (p) {
     var k = cmbLlave_(p.skus); if (!k) return;
     var d = String(p.decision || '').trim(), nota = /^Ya no sale en la lista nueva/.test(String(p.nota || '')) ? '' : String(p.nota || '').trim();
-    if (d || nota) { dec[k] = { decision: p.decision, nota: nota }; if (!hay[k]) huerfanas.push(p); }
+    var cr = p.crudo || {}, df = String(cr['DEPARTAMENTO FINAL'] || '').trim(), cf = String(cr['CATEGORIA FINAL'] || '').trim();
+    if (d || nota || df || cf) { dec[k] = { decision: p.decision, nota: nota, deptoFinal: df, catFinal: cf }; if (!hay[k] && (d || nota)) huerfanas.push(p); }
   });
   return { dec: dec, huerfanas: huerfanas };
 }
@@ -146,23 +151,100 @@ function cmbAviso_(silencio, titulo, txt, tipo) {
 /** Pura. ¿La decision es un SI? */
 function cmbEsSi_(d) { return /^(si|sí|s|x|1|ok|yes)$/i.test(String(d || '').trim()); }
 
+/** Pura. Posicion de un KAM en el orden de preferencia (menor = primero). */
+function cmbKamRank_(kam) {
+  var k = String(kam || '').trim().toUpperCase();
+  if (!k) return 1000;
+  var i = CMB_KAM_ORDEN.indexOf(k);
+  return i >= 0 ? i : 100;
+}
+
+/** Pura. Ordena los combos por KAM (CMB_KAM_ORDEN, luego los demas A-Z, sin KAM al final) y dentro del KAM por MINIMO y ANCLA. Estable. */
+function cmbOrdenar_(filas) {
+  return (filas || []).map(function (f, i) { return { f: f, i: i }; }).sort(function (a, b) {
+    var ra = cmbKamRank_(a.f.kam), rb = cmbKamRank_(b.f.kam);
+    if (ra !== rb) return ra - rb;
+    if (ra === 100) { var ka = String(a.f.kam).toUpperCase(), kb = String(b.f.kam).toUpperCase(); if (ka !== kb) return ka < kb ? -1 : 1; }
+    return (b.f.minimo - a.f.minimo) || (b.f.ancla - a.f.ancla) || (a.i - b.i);
+  }).map(function (x) { return x.f; });
+}
+
+/** Pura. Departamento donde mas SKU publicados tiene una categoria (la mayoria manda; ej. Laptops: Computadoras 338, Videojuegos 97). */
+function cmbDeptoDominante_(cat, categoria) {
+  var cuenta = {}, mejor = '', n = 0, c = String(categoria || '').toLowerCase();
+  Object.keys(cat || {}).forEach(function (sku) {
+    var x = cat[sku]; if (!x || !x.publicado || !x.depto || String(x.cat).toLowerCase() !== c) return;
+    cuenta[x.depto] = (cuenta[x.depto] || 0) + 1;
+    if (cuenta[x.depto] > n) { n = cuenta[x.depto]; mejor = x.depto; }
+  });
+  return mejor;
+}
+
+/** Pura. Agrega a cada combo: kam, deptoActual, deptoFinal, catFinal, nPiezas, ventaSuma, comision, neto.
+ *  aux = { kams: {'DEPTO|CATEGORIA' | '|CATEGORIA': grupo}, comision: {DEPTO NORM: pct} }. No inventa costos: no hay costo en el libro. */
+function cmbEnriquecer_(filas, cat, aux) {
+  aux = aux || {};
+  (filas || []).forEach(function (f) {
+    var cats = String(f.regla || '').split(' + ');
+    var primera = cats[0] || '';
+    var deptos = [];
+    (f.skus || []).forEach(function (s) { var d = ((cat || {})[s] || {}).depto; if (d && deptos.indexOf(d) < 0) deptos.push(d); });
+    f.deptoActual = deptos.join(' / ');
+    f.deptoFinal = cmbDeptoDominante_(cat, primera) || deptos[0] || '';
+    f.catFinal = String(f.regla || '');
+    var kams = aux.kams || {}, kn = normEnc_(f.deptoFinal) + '|' + normEnc_(primera);
+    f.kam = kams[kn] || kams['|' + normEnc_(primera)] || '';
+    f.nPiezas = (f.skus || []).length;
+    f.ventaSuma = (f.piezas || []).reduce(function (s, x) { return s + (Number(x) || 0); }, 0);
+    var pct = (aux.comision || {})[normEnc_(f.deptoFinal)];
+    f.comision = pct === undefined ? '' : pct;
+    f.neto = (pct === undefined || !(Number(f.precio) > 0)) ? '' : Math.round(Number(f.precio) * (1 - Number(pct) / 100) * 100) / 100;
+  });
+  return filas;
+}
+
 /* ====================== Lectura / escritura en el libro ====================== */
 
 function cmbLeerDatos_() {
   var tw = peTabla_('Walmart'), tv = peTabla_('Ventas 30 dias'), ti = peTabla_('Inventario Actual');
   if (!tw) throw new Error('Falta la hoja "Walmart" (menú Catálogo Walmart › Bajar del site).');
-  var iS = peCol_(tw, ['SKU']), iC = peCol_(tw, ['CATEGORIA']), iE = peCol_(tw, ['ESTATUS']), iP = peCol_(tw, ['PRECIO']), iN = peCol_(tw, ['NOMBRE']);
+  var iS = peCol_(tw, ['SKU']), iC = peCol_(tw, ['CATEGORIA']), iE = peCol_(tw, ['ESTATUS']), iP = peCol_(tw, ['PRECIO']), iN = peCol_(tw, ['NOMBRE']), iD = peCol_(tw, ['DEPARTAMENTO']);
   if (iS < 0 || iC < 0 || iE < 0) throw new Error('La hoja "Walmart" no trae SKU, CATEGORIA y ESTATUS.');
   var cat = {};
   tw.filas.forEach(function (f) {
     var sku = String(f[iS] || '').trim(); if (!sku) return;
-    cat[sku] = { cat: String(f[iC] || '').trim(), nombre: iN >= 0 ? f[iN] : '', precio: iP >= 0 ? f[iP] : 0, publicado: String(f[iE] || '').trim().toUpperCase() === 'PUBLISHED' };
+    cat[sku] = { cat: String(f[iC] || '').trim(), depto: iD >= 0 ? String(f[iD] || '').trim() : '', nombre: iN >= 0 ? f[iN] : '', precio: iP >= 0 ? f[iP] : 0, publicado: String(f[iE] || '').trim().toUpperCase() === 'PUBLISHED' };
   });
   var ventas = {};
   if (tv) { var vS = peCol_(tv, ['SKU']), vP = peCol_(tv, ['PIEZAS']); if (vS >= 0 && vP >= 0) tv.filas.forEach(function (f) { var s = String(f[vS] || '').trim(); if (s) ventas[s] = (ventas[s] || 0) + (Number(f[vP]) || 0); }); }
   var stock = null;
   if (ti) { var sS = peCol_(ti, ['SKU']), sL = peCol_(ti, ['LIBRE']); if (sS >= 0 && sL >= 0) { stock = {}; ti.filas.forEach(function (f) { var s = String(f[sS] || '').trim(); if (s) stock[s] = Number(f[sL]) || 0; }); } }
   return { cat: cat, ventas: ventas, stock: stock, ventasOk: !!tv && Object.keys(ventas).length > 0 };
+}
+
+/** KAM por categoria (KAMS Departamentos) y comision por departamento (Comisiones). Todo por encabezado; si falta una hoja, esas columnas quedan vacias. */
+function cmbLeerAux_() {
+  var aux = { kams: {}, comision: {} };
+  try {
+    var tk = peTabla_('KAMS Departamentos');
+    if (tk) {
+      var iD = peCol_(tk, ['DEPARTAMENTO WALMART']), iC = peCol_(tk, ['CATEGORIA WALMART']), iG = peCol_(tk, ['GRUPO KAM CATEGORIA']);
+      if (iD >= 0 && iC >= 0 && iG >= 0) tk.filas.forEach(function (f) {
+        var g = normEnc_(f[iG]), c = normEnc_(f[iC]);
+        if (!g || !c || g === 'REPUBLICAR' || g === 'NO ENVIAR') return;
+        aux.kams[normEnc_(f[iD]) + '|' + c] = g;
+        if (!aux.kams['|' + c]) aux.kams['|' + c] = g;
+      });
+    }
+  } catch (e) {}
+  try {
+    var tc = peTabla_('Comisiones');
+    if (tc) {
+      var cC = peCol_(tc, ['CATEGORIA WALMART']), cN = peCol_(tc, ['COMISION NORMAL']);
+      if (cC >= 0 && cN >= 0) tc.filas.forEach(function (f) { var k = normEnc_(f[cC]); var v = Number(f[cN]); if (k && !isNaN(v) && f[cN] !== '') aux.comision[k] = v; });
+    }
+  } catch (e) {}
+  return aux;
 }
 
 /** Crea "Combos reglas" solo si no existe o esta vacia, con las categorias que mas venden. Nunca pisa lo que ella ya puso. */
@@ -207,13 +289,15 @@ function combosCandidatosActualizar(silencio) {
     var sembrada = cmbReglasAsegurar_(d);
     var reglas = cmbLeerReglas_(), activas = reglas.filter(function (r) { return r.activa; });
     if (!activas.length) { cmbAviso_(silencio, 'Combos', 'No hay reglas activas en "Combos reglas" (ACTIVA = SI).', 'aviso'); return; }
-    var nuevas = cmbArmar_(reglas, d.cat, d.ventas, d.stock, CMB_OPC);
+    var nuevas = cmbOrdenar_(cmbEnriquecer_(cmbArmar_(reglas, d.cat, d.ventas, d.stock, CMB_OPC), d.cat, cmbLeerAux_()));
     var previas = cmbLeerPrevias_(), con = cmbConservar_(previas, nuevas);
     var nuevosN = cmbNuevos_(previas, nuevas).length;
-    var firma = sha256_(nuevas.map(function (f) { return cmbLlave_(f.skus); }).sort().join('|'));
+    var firma = sha256_(CMB_ENC_CAND.join(',') + '#' + nuevas.map(function (f) { return cmbLlave_(f.skus); }).sort().join('|'));   // el encabezado entra en la firma: una columna nueva fuerza reescribir la hoja
     if (silencio && peTabla_(CMB_HOJA_CAND) && vdProp_('CMB_FIRMA') === firma && Date.now() - Number(vdProp_('CMB_ULT') || 0) < 24 * 3600000) return;   // misma lista de combos: no se toca la hoja
     var filas = nuevas.map(function (f) {
       var k = cmbLlave_(f.skus), x = con.dec[k] || {};
+      if (x.deptoFinal) f.deptoFinal = x.deptoFinal;   // lo que ella cambio a mano se respeta
+      if (x.catFinal) f.catFinal = x.catFinal;
       return cmbFila_(f, x.decision, x.nota);
     });
     con.huerfanas.forEach(function (p) {
@@ -241,7 +325,9 @@ function combosCandidatosActualizar(silencio) {
 function cmbFila_(f, decision, nota) {
   var sk = f.skus.concat(['', '', '', '']).slice(0, 4), o = {
     'REGLA': f.regla, 'SKU 1': sk[0], 'SKU 2': sk[1], 'SKU 3': sk[2], 'SKU 4': sk[3], 'PRODUCTOS': f.productos, 'PIEZAS 30D': f.piezas.join(' / '),
-    'ANCLA': f.ancla, 'MINIMO': f.minimo, 'STOCK MIN': f.stockMin, 'PRECIO SUMA': f.precio, 'DECISION': decision || '', 'NOTA': nota || ''
+    'ANCLA': f.ancla, 'MINIMO': f.minimo, 'STOCK MIN': f.stockMin, 'PRECIO SUMA': f.precio, 'DECISION': decision || '', 'NOTA': nota || '',
+    'KAM': f.kam || '', 'DEPARTAMENTO ACTUAL': f.deptoActual || '', 'DEPARTAMENTO FINAL': f.deptoFinal || '', 'CATEGORIA FINAL': f.catFinal || '',
+    'PIEZAS EN COMBO': f.nPiezas === undefined ? '' : f.nPiezas, 'VENTA 30D SUMA': f.ventaSuma === undefined ? '' : f.ventaSuma, 'COMISION %': f.comision === undefined ? '' : f.comision, 'NETO ESTIMADO': f.neto === undefined ? '' : f.neto
   };
   return CMB_ENC_CAND.map(function (e) { return o[e]; });
 }
@@ -262,9 +348,9 @@ function combosDepurar(silencio) {
     t.filas.forEach(function (f) {
       if (!cmbEsSi_(f[c['DECISION']])) return;
       var g = function (e) { return c[e] >= 0 ? f[c[e]] : ''; };
-      filas.push([g('SKU 1'), g('SKU 2'), g('SKU 3'), g('SKU 4'), g('PRODUCTOS'), g('PRECIO SUMA'), g('ANCLA'), g('MINIMO'), g('REGLA')]);
+      filas.push([g('SKU 1'), g('SKU 2'), g('SKU 3'), g('SKU 4'), g('PRODUCTOS'), g('PRECIO SUMA'), g('ANCLA'), g('MINIMO'), g('REGLA'), g('KAM'), g('DEPARTAMENTO FINAL'), g('CATEGORIA FINAL')]);
     });
-    var firmaD = sha256_(JSON.stringify(filas));
+    var firmaD = sha256_(CMB_ENC_DEP.join(',') + '#' + JSON.stringify(filas));
     if (silencio && peTabla_(CMB_HOJA_DEP) && vdProp_('CMB_DEP_FIRMA') === firmaD) return;   // mismos SI: no se toca la hoja
     var h = peHojaAsegurar_(CMB_HOJA_DEP, CMB_ENC_DEP);
     reescribirHoja_(h, CMB_ENC_DEP, filas, { vacioOk: true, texto: ['SKU 1', 'SKU 2', 'SKU 3', 'SKU 4'] });
