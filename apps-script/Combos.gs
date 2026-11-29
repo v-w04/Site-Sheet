@@ -34,6 +34,15 @@ function cmbModelo_(sku) {
   return s.slice(0, 2).join('-');
 }
 
+/** Pura. Stock libre de un SKU. Las variantes -MSI / -MSI-n no tienen fila en Inventario Actual: comparten la existencia del SKU base (29-nov: por eso camaras y consolas no armaban combos). Sin dato: undefined. */
+function cmbStockDe_(stock, sku) {
+  if (!stock) return undefined;
+  var s = String(sku || '');
+  if (stock[s] !== undefined) return stock[s];
+  var base = s.replace(/-MSI(-\d{1,2})?$/i, '');
+  return stock[base];
+}
+
 /** Pura. Llave de un combo (sin importar el orden de los SKU). */
 function cmbLlave_(skus) {
   return (skus || []).map(function (x) { return String(x || '').trim().toUpperCase(); }).filter(Boolean).sort().join('|');
@@ -73,7 +82,7 @@ function cmbArmar_(reglas, cat, ventas, stock, opc) {
       Object.keys(cat).forEach(function (sku) {
         var x = cat[sku], pz = Number(ventas[sku]) || 0;
         if (!x || !x.publicado || String(x.cat).toLowerCase() !== String(c).toLowerCase() || pz < opc.minComp) return;
-        if (stock && !(Number(stock[sku]) > 0)) return;
+        if (stock && !(Number(cmbStockDe_(stock, sku)) > 0)) return;
         lista.push({ sku: sku, pz: pz });
       });
       lista.sort(function (a, b) { return b.pz - a.pz || (a.sku < b.sku ? -1 : 1); });
@@ -84,6 +93,7 @@ function cmbArmar_(reglas, cat, ventas, stock, opc) {
     var combos;
     if (pools.length === 1) {
       var n = Math.max(2, Math.min(4, Number(r.n) || 3));
+      if (pools[0].length >= 2 && pools[0].length < n) n = pools[0].length;   // 29-nov: pocos modelos con stock (consolas): combo de los que haya, minimo 2
       combos = cmbCombinar_(pools[0], n);
     } else combos = cmbCartesiano_(pools).filter(function (c) {
       var u = {}; return c.every(function (p) { var m = cmbModelo_(p.sku); if (u[m]) return false; u[m] = true; return true; });
@@ -92,7 +102,7 @@ function cmbArmar_(reglas, cat, ventas, stock, opc) {
     combos.forEach(function (c) {
       var pz = c.map(function (p) { return p.pz; }), ancla = Math.max.apply(null, pz), minimo = Math.min.apply(null, pz);
       if (ancla < opc.minAncla) return;
-      var stk = c.map(function (p) { return stock ? Number(stock[p.sku]) || 0 : ''; });
+      var stk = c.map(function (p) { return stock ? Number(cmbStockDe_(stock, p.sku)) || 0 : ''; });
       filas.push({
         regla: r.cats.join(' + '), skus: c.map(function (p) { return p.sku; }),
         productos: c.map(function (p) { return String((cat[p.sku] || {}).nombre || '').slice(0, 60); }).join(' + '),
@@ -257,6 +267,20 @@ function cmbReglasAsegurar_(d) {
   return true;
 }
 
+/** 29-nov (ella: fotografia y videojuegos primero): reglas mixtas camara + lente y consola + control. Se agregan UNA sola vez (si ella las borra no vuelven) y solo si las categorias existen publicadas. */
+var CMB_MIXTAS = [['Cámaras Digitales', 'Lentes de Cámara'], ['Consolas de videojuegos', 'Controles para consolas de videojuegos']];
+function cmbReglasMixtasAsegurar_(d) {
+  if (vdProp_('CMB_MIXTAS')) return false;
+  var h = peHojaAsegurar_(CMB_HOJA_REGLAS, CMB_ENC_REGLAS);
+  var hay = {}; cmbLeerReglas_().forEach(function (r) { hay[r.cats.map(normEnc_).join('|')] = true; });
+  var existen = {}; Object.keys(d.cat).forEach(function (k) { if (d.cat[k].publicado) existen[normEnc_(d.cat[k].cat)] = true; });
+  var filas = CMB_MIXTAS.filter(function (m) { return !hay[m.map(normEnc_).join('|')] && m.every(function (c) { return existen[normEnc_(c)]; }); })
+    .map(function (m) { return { 'ACTIVA': 'SI', 'CATEGORIA 1': m[0], 'CATEGORIA 2': m[1], 'CATEGORIA 3': '', 'PRODUCTOS': 2, 'NOTA': 'Regla mixta agregada el 29-nov (fotografia / videojuegos primero). Apagala con ACTIVA = NO o borrala: no vuelve a agregarse.' }; });
+  if (filas.length) peAgregar_(h, CMB_ENC_REGLAS, filas);
+  vdSetProp_('CMB_MIXTAS', '1');
+  return filas.length > 0;
+}
+
 function cmbLeerReglas_() {
   var t = peTabla_(CMB_HOJA_REGLAS); if (!t) return [];
   var a = peCol_(t, ['ACTIVA']), c1 = peCol_(t, ['CATEGORIA 1']), c2 = peCol_(t, ['CATEGORIA 2']), c3 = peCol_(t, ['CATEGORIA 3']), n = peCol_(t, ['PRODUCTOS']);
@@ -287,6 +311,7 @@ function combosCandidatosActualizar(silencio) {
     var d = cmbLeerDatos_();
     if (!d.ventasOk) { cmbAviso_(silencio, 'Combos', 'No hay datos en "Ventas 30 dias". Corre primero 📈 Ventas › Bajar ventas 30 dias.', 'aviso'); return; }
     var sembrada = cmbReglasAsegurar_(d);
+    cmbReglasMixtasAsegurar_(d);
     var reglas = cmbLeerReglas_(), activas = reglas.filter(function (r) { return r.activa; });
     if (!activas.length) { cmbAviso_(silencio, 'Combos', 'No hay reglas activas en "Combos reglas" (ACTIVA = SI).', 'aviso'); return; }
     var nuevas = cmbOrdenar_(cmbEnriquecer_(cmbArmar_(reglas, d.cat, d.ventas, d.stock, CMB_OPC), d.cat, cmbLeerAux_()));
