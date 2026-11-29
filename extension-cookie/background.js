@@ -661,6 +661,58 @@ async function enSellerApi(pend) {
 }
 
 // Pestaña para leer: una de Seller Center ya abierta (no se mueve ni se cierra) o una propia (en una ventana existente, o minimizada si Chrome no tiene ventana).
+// 28-nov: SOLO LECTURA. Corre DENTRO de la pestana de Seller Center (mundo MAIN, con tu sesion). Cuenta cuantas guias (etiquetas) tiene ya cada orden de compra:
+// pide el detalle del pedido (el mismo que abre la pagina al darle clic) y cuenta las lineas que ya traen numero de guia. Sin variables de fuera (executeScript).
+async function enGuiasGrandes(ordenes) {
+  const esperar = ms => new Promise(r => setTimeout(r, ms));
+  const cookie = n => { const m = document.cookie.match(new RegExp('(?:^|; )' + n + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : null; };
+  const hex = n => Array.from(crypto.getRandomValues(new Uint8Array(n))).map(b => b.toString(16).padStart(2, '0')).join('');
+  const pos = (Array.isArray(ordenes) ? ordenes : []).map(String).filter(x => /^\d{9,20}$/.test(x)).slice(0, 20);
+  const R = { sesion: false, antibot: false, resultados: [] };
+  let tm = {};
+  for (let i = 0; i < 12; i++) {
+    try { const d = JSON.parse(localStorage.getItem('TMX_DATA') || '{}'); const ev = Object.keys(d)[0]; tm = { id: ev && d[ev] && d[ev].tmxId, ev }; } catch (e) { tm = {}; }
+    if (cookie('XSRF-TOKEN') && tm.id) break;
+    await esperar(1000);
+  }
+  if (!cookie('XSRF-TOKEN') || !tm.id) return R;
+  R.sesion = true;
+  const OP = 'get_orders_getAllOrders';
+  const QL = 'query get_orders_getAllOrders($params: SearchParams) { get_orders_getAllOrders(searchParams: $params) { orderInfo { purchaseOrders { purchaseOrderId poLines { lineId poLineStatus quantity shipmentInfo { trackingNo } } } } } }';
+  for (const po of pos) {
+    const it = { po, guias: 0, cubiertas: 0, error: '' };
+    try {
+      const h = { accept: 'application/json', 'content-type': 'application/json', 'wm_aurora.locale': 'es-MX', 'wm_aurora.market': 'MX', 'wm_svc.name': 'API',
+                  'wm_qos.correlation_id': crypto.randomUUID(), 'x-xsrf-token': cookie('XSRF-TOKEN'), 'wm_aurora.tmxid': tm.id, 'wm_aurora.tmxevent': tm.ev,
+                  traceparent: '00-' + hex(16) + '-' + hex(8) + '-00', pxqueryname: OP, 'wm_aurora.timezone': '-06:00' };
+      for (const k of Object.keys(h)) if (h[k] == null) delete h[k];
+      const r = await fetch('/aurora/v2/auroraOrderService/gql', { method: 'POST', credentials: 'include', headers: h,
+        body: JSON.stringify({ query: QL, variables: { params: { orderGroups: 'All', isDetailPage: true, poNumber: po, fulfilmentType: ['Seller'] } } }) });
+      const txt = await r.text();
+      let j = null; try { j = JSON.parse(txt); } catch (e) { j = null; }
+      if (r.status === 403 || /perimeterx|px-captcha|access denied|request rejected/i.test(j ? '' : txt)) { R.antibot = true; it.error = 'antibot'; }
+      else {
+        const lista = j && j.data && j.data[OP] && j.data[OP].orderInfo && j.data[OP].orderInfo.purchaseOrders;
+        const p = Array.isArray(lista) ? lista.find(x => String(x.purchaseOrderId).replace(/\s+/g, '') === po) : null;
+        if (!p) it.error = 'no_encontrado';
+        else {
+          const vistas = new Set();
+          (p.poLines || []).forEach(l => {
+            const tr = l && l.shipmentInfo && l.shipmentInfo.trackingNo;
+            if (!tr || /^cancel+ed$/i.test(String(l.poLineStatus || ''))) return;
+            vistas.add(String(tr)); it.cubiertas += Number(l.quantity) || 0;
+          });
+          it.guias = vistas.size;
+        }
+      }
+    } catch (e) { it.error = 'falla'; }
+    R.resultados.push(it);
+    if (R.antibot) break;
+    await esperar(600);
+  }
+  return R;
+}
+
 async function scPestanaApi(soloPropia, urlPropia) {
   if (!soloPropia) {
     let abiertas = [];
@@ -1219,6 +1271,7 @@ async function rqCiclo(forzar) {
 // APAGADO por defecto. Primero "Probar guias ahora" (no compra nada). Solo en modo REAL despues de una prueba sin error.
 // NUNCA cancela nada en Walmart. Ver autoguias.js y apps-script/GuiasAuto.gs.
 const GA_URL = SITE_URL + 'walmart/guias';
+const GG_ESTABLE_MIN = 10;   // 28-nov: minutos que deben llevar sin cambiar las guias que ve Seller Center antes de liberar un pedido grande
 const GA_CADA_MIN = 15;   // horarios FIJOS: :00, :15, :30 y :45. Un pedido sale en la primera vuelta despues de cumplir sus 30 min; una compra rechazada se reintenta en la siguiente vuelta.
 function gaSiguienteHora() { const d = new Date(); d.setSeconds(0, 0); d.setMinutes((Math.floor(d.getMinutes() / 15) + 1) * 15); return d.getTime(); }
 const GA_HORA_INI = 0, GA_HORA_FIN = 24;   // 19-nov: TODO el dia (ella deja la PC prendida toda la noche); antes 7 a 22
@@ -1386,6 +1439,31 @@ async function gaCiclo(forzar, soloPrueba, manualReal) {
         if ((gm.marcados || []).length) res.grandesMarcados = gm.marcados.length;
       }
     } catch (eGm) { try { await llamarSheet(url, { accion: 'guias_grandes_resultado', clave: g.clave, modo, marcados: [], sinGuia: [], fallos: [], error: String((eGm && eGm.message) || eGm).slice(0, 150) }); } catch (eGm2) {} }
+    // 28-nov: pedidos con MUCHAS PIEZAS / mucho peso que siguen en POR HACER: lee en Seller Center (SOLO LECTURA) cuantas guias tiene ya cada uno. Si son las necesarias,
+    // cubren todas las piezas y llevan GG_ESTABLE_MIN min sin cambiar, el Sheet los libera solo (como si marcaras GUIAS LISTAS). En PRUEBA el Sheet solo avisa.
+    try {
+      const pendG = (Array.isArray(lista.grandesPendientes) ? lista.grandesPendientes : []).map(x => String((x && x.po) || '')).filter(po => /^\d{9,20}$/.test(po)).slice(0, 20);
+      if (pendG.length && !res.error) {
+        await estadoGA(true, 'Revisando en Seller Center las guias de los pedidos con muchas piezas...', true);
+        const pg = await scPestanaApi(false);
+        let rg = null;
+        try { rg = await conTope(chrome.scripting.executeScript({ target: { tabId: pg.tabId }, world: 'MAIN', func: enGuiasGrandes, args: [pendG] }), 3 * 60000); }
+        finally { if (pg.propia) { try { if (pg.winId) await chrome.windows.remove(pg.winId); else await chrome.tabs.remove(pg.tabId); } catch (eCp) {} } }
+        const gv = (rg && rg[0] && rg[0].result) || { sesion: false, antibot: false, resultados: [] };
+        const ahoraG = Date.now();
+        const obsP = (await chrome.storage.local.get('gaGrandesObs')).gaGrandesObs || {};
+        const obsN = {}, vistos = [];
+        (gv.resultados || []).forEach(x => {
+          if (!x || x.error) return;
+          const pv = obsP[x.po];
+          const desde = (pv && pv.n === x.guias && pv.cub === x.cubiertas) ? pv.desde : ahoraG;
+          obsN[x.po] = { n: x.guias, cub: x.cubiertas, desde };
+          vistos.push({ po: x.po, guias: x.guias, cubiertas: x.cubiertas, estable: ahoraG - desde >= GG_ESTABLE_MIN * 60000 });
+        });
+        await chrome.storage.local.set({ gaGrandesObs: obsN });
+        await llamarSheet(url, { accion: 'guias_grandes_vistas', clave: g.clave, modo, vistos, error: gv.sesion === false ? 'sin_sesion_de_walmart' : (gv.antibot ? 'antibot' : '') });
+      }
+    } catch (eGv) { try { await llamarSheet(url, { accion: 'guias_grandes_vistas', clave: g.clave, modo, vistos: [], error: String((eGv && eGv.message) || eGv).slice(0, 150) }); } catch (eGv2) {} }
     const nSal = Object.keys(res.saltados || {}).reduce((a, k) => a + (res.saltados[k] || []).length, 0);
     const txt = res.error ? 'No se compro: ' + res.error + (res.detalle ? ' (' + res.detalle + ')' : '')
       : (res.modo === 'real' ? (res.resultados.ok || 0) + ' con guia y enviados' + (res.resultados.pend ? ', ' + res.resultados.pend + ' con guia pagada sin marcar (abre Guias: Reintentar marcar)' : '') + (res.resultados.mal ? ', ' + res.resultados.mal + ' sin guia' : '')
@@ -1755,4 +1833,24 @@ chrome.runtime.onMessage.addListener((m, _s, responder) => {
   if (m && m.tipo === 'cmd_ejecutar') { cmdEjecutar(m.fn, m.confirmado === true, m.etiqueta).then(responder); return true; }   // 27-nov: comandos del Sheet por la puerta del bot
   if (m && (m.tipo === 'orden_ver' || m.tipo === 'orden_guardar' || m.tipo === 'pc_borrar')) { ordenSheet(m).then(responder); return true; }   // 25-nov: orden de las computadoras (Opciones)
   if (m && m.tipo === 'enviar') { Promise.all([enviar(true), enviarOdoo(true)]).then(r => responder(r[0])); return true; }
+});
+
+// Rastreo - copia de pruebas: puente de SOLO LECTURA (GET a /rastreo/api/ con la sesion de Chrome). 28-nov. Otro proyecto: aqui solo se contesta, no se toca nada suyo.
+const EMR_SITIO = 'https://electronicsmexico.site';
+const EMR_COPIA = 'https://em-rastreo-pruebas.pages.dev/';
+const EMR_PERMITIDAS = /^\/rastreo\/api\/[a-z0-9_\-\/]+(\?[A-Za-z0-9_\-=&%.:]*)?$/;
+const EMR_NUNCA = /guardar|borrar|eliminar|crear|actualizar|subir|enviar/i;
+const emrError = (status, msg) => ({ status, texto: JSON.stringify({ ok: false, error: msg }) });
+chrome.runtime.onMessage.addListener((m, quien, responder) => {
+  if (!m || m.type !== 'emRastreoCopiaApi') return;
+  if (!quien || typeof quien.url !== 'string' || !quien.url.startsWith(EMR_COPIA)) { responder(emrError(403, 'Pedido no permitido.')); return; }
+  const ruta = String(m.ruta || '');
+  if (!EMR_PERMITIDAS.test(ruta) || EMR_NUNCA.test(ruta.split('?')[0])) { responder(emrError(400, 'Ruta no permitida en la copia.')); return; }
+  fetch(EMR_SITIO + ruta, { method: 'GET', credentials: 'include', cache: 'no-store', redirect: 'manual' })
+    .then(async (r) => {
+      if (r.type === 'opaqueredirect' || r.status === 401 || r.status === 403) { responder(emrError(401, 'Abre electronicsmexico.site e inicia sesion: la copia usa tu sesion para leer los datos.')); return; }
+      responder({ status: r.status, texto: await r.text() });
+    })
+    .catch((e) => responder(emrError(502, 'No pude leer el sitio original: ' + (e && e.message ? e.message : e))));
+  return true;
 });

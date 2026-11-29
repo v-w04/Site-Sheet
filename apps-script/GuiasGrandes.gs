@@ -307,3 +307,76 @@ function ggResumen_() {
   } catch (e) {}
   return res;
 }
+
+// ---- 28-nov (ella: "que Seller Center lea que ya hay mas guias y entonces se libere la venta de ventas grandes") ----
+// La extension lee en Seller Center (SOLO LECTURA) cuantas guias tiene ya cada pedido de la hoja que sigue en POR HACER y lo manda aqui (guias_grandes_vistas).
+// Si las guias son las necesarias (minimo 2), cubren TODAS las piezas del pedido y llevan 10 min sin cambiar (la extension lo mide), se marca sola la casilla
+// GUIAS LISTAS: de ahi sigue el camino de siempre (POR ENVIAR -> la pagina ve las guias -> ENVIADO). Marcar la casilla a mano sigue funcionando igual.
+
+/** Pura. "5 guias de 2 piezas" -> 5; vacio o ilegible -> 0. */
+function ggNecesarias_(plan) {
+  var m = /^\s*(\d+)\s*gu/i.exec(String(plan == null ? '' : plan));
+  return m ? Number(m[1]) : 0;
+}
+
+/** Pura. obs = {guias, cubiertas}: ya hay guias suficientes? Piden: al menos las necesarias (minimo 2) y que cubran todas las piezas. */
+function ggGuiasSuficientes_(obs, piezas, necesarias) {
+  var g = Number(obs && obs.guias) || 0, c = Number(obs && obs.cubiertas) || 0, p = Number(piezas) || 0, n = Math.max(2, Number(necesarias) || 0);
+  if (!(p > 0)) return { ok: false, motivo: 'la fila no dice cuantas piezas son' };
+  if (g < n) return { ok: false, motivo: 'Seller Center ve ' + g + ' de ' + n + ' guias' };
+  if (c < p) return { ok: false, motivo: 'las ' + g + ' guias cubren ' + c + ' de ' + p + ' piezas' };
+  return { ok: true, motivo: g + ' guias que cubren ' + c + ' de ' + p + ' piezas' };
+}
+
+/** Pedidos que siguen en POR HACER (sin casilla): viajan a la extension para que lea sus guias en Seller Center. */
+function ggPendientes_() {
+  try {
+    var h = SpreadsheetApp.getActive().getSheetByName(GG_HOJA);
+    return ggLeer_(h).filter(function (f) { return f.estado !== GG_ENVIADO && f.estado !== GG_POR_ENVIAR && !f.casilla && f.piezas > 0; })
+      .map(function (f) { return { po: f.po, piezas: f.piezas, necesarias: ggNecesarias_(f.plan) }; }).slice(0, 20);
+  } catch (e) { return []; }
+}
+
+/** Web App guias_grandes_vistas: la extension cuenta cuantas guias ve Seller Center por pedido. En PRUEBA solo avisa; en REAL marca la casilla. */
+function ggRecibirVistas_(p) {
+  var err = csAutorizar_(p); if (err) return err;
+  var real = p.modo === 'real', errG = String(p.error || '').replace(/[\r\n]+/g, ' ').slice(0, 160), vistos = [];
+  (Array.isArray(p.vistos) ? p.vistos : []).slice(0, 40).forEach(function (v) {
+    v = v || {};
+    var po = String(v.po == null ? '' : v.po).replace(/\D/g, '');
+    if (/^\d{9,20}$/.test(po)) vistos.push({ po: po, guias: Math.max(0, Math.floor(Number(v.guias) || 0)), cubiertas: Math.max(0, Math.floor(Number(v.cubiertas) || 0)), estable: v.estable === true });
+  });
+  var liberados = [], pos = [], notas = [], h = SpreadsheetApp.getActive().getSheetByName(GG_HOJA);
+  if (h && vistos.length) {
+    var filas = ggLeer_(h), m = escrMapaHoja_(h, GG_ENC.concat([GG_CASILLA]), 1).col, cC = m[normEnc_(GG_CASILLA)], cQ = m[normEnc_('QUE HACER')];
+    var cuando = Utilities.formatDate(new Date(), TZ, 'dd/MM HH:mm');
+    vistos.forEach(function (v) {
+      var f = null;
+      filas.forEach(function (x) { if (x.po === v.po && x.estado !== GG_ENVIADO && x.estado !== GG_POR_ENVIAR && !x.casilla) f = x; });
+      if (!f) return;
+      var d = ggGuiasSuficientes_(v, f.piezas, ggNecesarias_(f.plan));
+      if (d.ok && v.estable) {
+        liberados.push(v.po + ' (' + d.motivo + ')'); pos.push(v.po);
+        if (real && cC) {
+          h.getRange(f.fila, cC).setValue(true);
+          notas.push({ fila: f.fila, texto: 'Liberado solo ' + cuando + ': Seller Center ya muestra ' + d.motivo + ' sin cambios. En la siguiente ronda se marca enviado (si la pagina ya ve sus guias).' });
+        }
+      } else if (real && cQ && v.guias > 0) {
+        h.getRange(f.fila, cQ).setValue(d.ok ? 'Seller Center ya muestra ' + d.motivo + ' (' + cuando + '). Si no cambia en unos 10 min, se libera solo.'
+          : d.motivo + ' (' + cuando + '). Cuando esten todas y pasen unos minutos se libera solo; o marca ' + GG_CASILLA + '.');
+      }
+    });
+    if (real && notas.length) {
+      SpreadsheetApp.flush();
+      ggSincronizar_();   // la casilla pasa a POR ENVIAR y el aviso rojo se actualiza
+      if (cQ) notas.forEach(function (n) { h.getRange(n.fila, cQ).setValue(n.texto); });
+    }
+  }
+  if (liberados.length) {
+    if (real) logOk_(GG_ETAPA, 'Liberados solos (Seller Center ya muestra las guias): ' + liberados.join(', '), { ordenes: pos });
+    else logOk_(GG_ETAPA, 'PRUEBA (no libera nada): se liberarian ' + liberados.join(', '));
+  }
+  if (errG) logWarn_(GG_ETAPA, 'No pude leer las guias de los pedidos con muchas piezas en Seller Center: ' + errG);
+  flushLog_();
+  return { ok: true, liberados: liberados.length };
+}

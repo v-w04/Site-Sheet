@@ -25,7 +25,8 @@ const man=JSON.parse(fs.readFileSync(path.join(raiz,'extension-cookie/manifest.j
 const hosts=[].concat(man.host_permissions||[],man.permissions||[],...(man.content_scripts||[]).map(x=>x.matches||[]));
 t(hosts.filter(h=>/walmart/i.test(h)&&!/^https:\/\/electronicsmexico\.site\//.test(h)).every(h=>/^https:\/\/seller\.walmart\.com\/\*$/.test(h)),'manifest: del lado Walmart SOLO seller.walmart.com (lectura de Seller Center): '+hosts.filter(h=>/walmart/i.test(h)&&!/^https:\/\/electronicsmexico\.site\//.test(h)));
 // ...y el unico script que se inyecta en una pagina es cajas.js, en la pagina de Guias de NUESTRO site (no en Walmart)
-t(JSON.stringify((man.content_scripts||[]).map(x=>[x.matches,x.js]))===JSON.stringify([[["https://electronicsmexico.site/walmart/guias*"],["cajas.js"]]]),'manifest: solo cajas.js en electronicsmexico.site/walmart/guias');
+// 28-nov: ademas, el puente de SOLO LECTURA de la copia de pruebas de Rastreo (rastreo-espejo.js, solo en su propia pagina pages.dev; ver t127)
+t(JSON.stringify((man.content_scripts||[]).map(x=>[x.matches,x.js]))===JSON.stringify([[["https://electronicsmexico.site/walmart/guias*"],["cajas.js"]],[["https://em-rastreo-pruebas.pages.dev/*"],["rastreo-espejo.js"]]]),'manifest: solo cajas.js en electronicsmexico.site/walmart/guias y el puente de Rastreo en su copia');
 const bg=fs.readFileSync(path.join(raiz,'extension-cookie/background.js'),'utf8');
 const urls=(bg.match(/fetch\(\s*['"`][^'"`]+/g)||[]).map(x=>x.replace(/fetch\(\s*['"`]/,''));
 t(urls.every(u=>!/walmart/i.test(u)),'toda llamada fetch de la extension va al site/Sheet: '+urls.join(' | '));

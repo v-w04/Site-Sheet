@@ -175,7 +175,7 @@ function gaEntregarLista_(p) {
   try { ggSincronizar_(); } catch (eGg) {}   // casillas de Guias grandes -> estado, y el aviso rojo de pedidos por atender
   var lect = Number(props_().getProperty('CAN_LECT_OK_TS') || 0);
   return { ok: true, retener: Object.keys(ret), retenerCorreo: enCorreo, enviar: l.enviar, forzados: l.forzados, conflictos: l.conflictos, umbralPct: CANP_ENTRA_PCT,
-    maxPiezas: GG_MAX_PIEZAS, reglasEnvio: ggReglas_(), topesProducto: ggTopes_(), grandesListos: ggListosPorEnviar_(), killersOk: gaKillersOk_(), llegadas: gaLlegadas_(), alertas: (typeof extAlertas_ === 'function' ? extAlertas_() : []), esperaMin: GA_ESPERA_MIN, lecturaMin: lect ? Math.max(0, Math.round((Date.now() - lect) / 60000)) : 9999, ts: new Date().getTime() };
+    maxPiezas: GG_MAX_PIEZAS, reglasEnvio: ggReglas_(), topesProducto: ggTopes_(), grandesListos: ggListosPorEnviar_(), grandesPendientes: ggPendientes_(), killersOk: gaKillersOk_(), llegadas: gaLlegadas_(), alertas: (typeof extAlertas_ === 'function' ? extAlertas_() : []), esperaMin: GA_ESPERA_MIN, lecturaMin: lect ? Math.max(0, Math.round((Date.now() - lect) / 60000)) : 9999, ts: new Date().getTime() };
 }
 
 /** Pura. Texto corto de una corrida para el Log. c = {modo, comprados, saltados, sinMedidas, resultados, error}. */
