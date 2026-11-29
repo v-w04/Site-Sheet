@@ -162,6 +162,40 @@ function cawDetectar_(errores, casos) {
   return skus.length;
 }
 
+/**
+ * 29-nov (ella: "si sigue con todo"): casos PRECIO DISTINTO A LA CARGA que ya no aplican. Antes de abrirlos se re-verifica contra el estado de hoy:
+ * si Comparar Walmart ya NO reporta ese SKU con precio distinto (el killer termino o el precio ya iguala la carga), el caso POR ABRIR sin folio
+ * se cierra solo como "DESCARTADO (ya no aplica ...)". No se borra nada; empieza con DESCARTADO para que el detector no lo reabra en 30 dias
+ * (cawVigentes_). Solo toca esa columna de ESTADO / ACCION / RESOLUCION / FECHA CIERRE, y solo de esas filas. Devuelve cuantos cerro.
+ * `errores` = los de hoy de cwCalcular_ ([{sku, tipo}]); quien llama se asegura de que la lista de killers activos no venga vacia.
+ */
+function cawCerrarObsoletos_(errores) {
+  var TIPO = 'PRECIO DISTINTO A LA CARGA', h = vdLibro_().getSheetByName(CAW_HOJA);
+  if (!h || h.getLastRow() < 2) return 0;
+  var vigente = {};
+  (errores || []).forEach(function (x) { if (normEnc_(x.tipo) === normEnc_(TIPO)) vigente[peSku_(x.sku)] = true; });
+  var m = ubicarColumnas_(h, CAW_ENC, 1), col = function (e) { return escrCol_(m, e); };
+  var cS = col('SKU'), cT = col('TIPO'), cE = col('ESTADO'), cF = col('FOLIO WALMART'), cR = col('RESOLUCION'), cC = col('FECHA CIERRE'), cA = col('ACCION');
+  if (!cS || !cT || !cE || !cR || !cC) return 0;
+  var n = h.getLastRow() - 1, leer = function (c) { return h.getRange(2, c, n, 1).getValues(); };
+  var sku = leer(cS), tipo = leer(cT), est = leer(cE), fol = cF ? leer(cF) : null, res = leer(cR), cie = leer(cC), acc = cA ? leer(cA) : null;
+  var hoy = new Date(), cerrados = [];
+  for (var i = 0; i < n; i++) {
+    if (normEnc_(tipo[i][0]) !== normEnc_(TIPO)) continue;
+    var e = normEnc_(est[i][0]);
+    if (e !== '' && e !== 'POR ABRIR') continue;                       // solo los que nadie ha abierto
+    if (fol && String(fol[i][0] || '').trim()) continue;                // con folio ya esta en Seller Center
+    var s = peSku_(sku[i][0]); if (!s || vigente[s]) continue;          // el error sigue hoy: el caso sigue vigente
+    est[i][0] = 'CERRADO'; res[i][0] = 'DESCARTADO (ya no aplica: Comparar Walmart ya no ve el precio distinto, ' + cawHoy_() + ')'; cie[i][0] = hoy;
+    if (acc) acc[i][0] = ''; cerrados.push(s);
+  }
+  if (!cerrados.length) return 0;
+  var poner = function (c, v) { h.getRange(2, c, n, 1).setValues(v); };
+  poner(cE, est); poner(cR, res); poner(cC, cie); if (cA) poner(cA, acc);
+  logOk_(CAW_ETAPA, cerrados.length + ' caso(s) de precio distinto cerrados como obsoletos (Comparar Walmart ya no ve el error)', { skus: cerrados.slice(0, 30) });
+  return cerrados.length;
+}
+
 /** Cobro distinto: cada SKU se registra UNA vez como caso por abrir. */
 function cawDetectarCobro_() {
   var primera = vdProp_('CAW_COBRO_INICIAL') !== '1';

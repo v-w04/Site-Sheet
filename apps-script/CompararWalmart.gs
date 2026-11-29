@@ -126,6 +126,7 @@ function cwComparar_(objs, forzar) {
   var bd = cwBandas_(), bm = vdBajoMinimo_(), casos = {};
   try { cawAsegurarHoja_(); cawDetectarCobro_(); casos = cawVigentes_(); } catch (e) { logWarn_(CAW_ETAPA, 'No se pudo leer Casos Walmart: ' + String(e.message).split('\n')[0]); }
   var r = cwCalcular_(objs, w.mapa, bm, peLibres_(), casos, bd);
+  try { if (objs.length >= 5) { var nObs = cawCerrarObsoletos_(r.errores); if (nObs) casos = cawVigentes_(); } } catch (e) { logWarn_(CAW_ETAPA, 'No se pudieron cerrar casos obsoletos: ' + String(e.message).split('\n')[0]); }   // 29-nov: antes de detectar, cierra los que ya no aplican (con menos de 5 killers activos no se confia en la lista)
   try { cawDetectar_(r.errores, casos); } catch (e) { logWarn_(CAW_ETAPA, 'No se pudo detectar casos: ' + String(e.message).split('\n')[0]); }
   try { cwCategorias_(objs, w.mapa, bm); } catch (e) { logWarn_(CW_ETAPA, 'No se pudo armar Categoria revisar: ' + String(e.message).split('\n')[0]); }
 
