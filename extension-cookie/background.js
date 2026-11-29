@@ -1233,6 +1233,8 @@ const GA_CAJAS_BASE = {
   'OWA-FREESIPHAZARD30OZ-BLA-6174': { L: 20, W: 20, H: 20, KG: 1 },
   'SHO-SHOKZS821-NEG-9639-MSI': { L: 20, W: 20, H: 20, KG: 1 },
   'HP-16BY0299NR-PLA-9645-MSI': { L: 40, W: 20, H: 10, KG: 1 },
+  'HP-16BY0299NR-PLA-9645': { L: 40, W: 20, H: 10, KG: 1 },   // 28-nov: la dicto ella ("como cualquier laptop")
+  'JBL-T310CBLKAM-NEG-1005-MSI': { L: 20, W: 20, H: 20, KG: 1 },   // 28-nov: la dicto ella (audifonos)
   'JBL-SB580BLKAM-NEG-9203-MSI': { L: 40, W: 30, H: 20, KG: 2 },
   'JBL-SB580BLKAM-NEG-9203': { L: 40, W: 30, H: 20, KG: 2 }
 };
