@@ -9,8 +9,9 @@ de descarga.
 ## Las tres piezas
 
 ```
-GitHub Pages (publico)        Apps Script (privado)       electronicsmexico.site
+Cloudflare Pages              Apps Script (privado)       electronicsmexico.site
 docs/ del repo           ->   /exec  (JSON)          ->   X-API-Key
+(site-sheet.pages.dev)
 sin secretos                  guarda la credencial        stock + precios
                               valida el password
 ```
@@ -221,8 +222,10 @@ https://script.google.com/home/usersettings → `2-SUBIR-A-APPSCRIPT.bat`
 6. **Triggers → Activar corridas cada 15 min**
 
 **3 · Repo** — GitHub Desktop → *Add local repository* → esta carpeta →
-*Publish*. Luego *Settings → Pages → main / carpeta `docs`*, y pon tu usuario y
-el repo en `_config.bat`.
+*Publish*. La app web (`docs/`) se publica sola en Cloudflare Pages
+(proyecto `site-sheet`, https://site-sheet.pages.dev, rama `main`, carpeta de salida `docs`, sin comando de build):
+cada vez que sube el código a GitHub, Cloudflare la actualiza. Pon tu usuario y el repo en `_config.bat`.
+Las notas internas viven en `notas/`, no en `docs/` (lo que está en `docs/` es público).
 
 ---
 
@@ -269,7 +272,7 @@ problema del endpoint.
 
 ```
 Site Sheet/
-├── docs/                    <- GitHub Pages sirve esta carpeta
+├── docs/                    <- Cloudflare Pages sirve esta carpeta (site-sheet.pages.dev)
 │   ├── index.html
 │   ├── app.js               <- login, 8 hojas, filtro, descarga CSV
 │   ├── theme.css            <- Estilo 1 · Base (tokens de diseño)
