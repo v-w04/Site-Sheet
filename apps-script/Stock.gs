@@ -39,6 +39,8 @@ function descargarTodoStock() {
   } finally {
     // De paso revisa que la bajada del catálogo no se haya quedado colgada.
     if (typeof catVigilar_ === 'function') catVigilar_();
+    // 30-nov: si el activador por hora de precios dejo de disparar, esto lo lanza (Precios.gs, preciosVigilar_).
+    try { if (typeof preciosVigilar_ === 'function') preciosVigilar_(); } catch (eV) {}
     flushLog_();
     lock.releaseLock();
     if (typeof saludProgramado_ === 'function') saludProgramado_();   // resumen de salud, 1 vez por hora

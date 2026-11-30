@@ -209,6 +209,9 @@ function descargarPrecios() {
       });
     }
 
+    // 30-nov: sello de la ultima corrida COMPLETA y sin fallas; lo lee preciosVigilar_ para saber si el activador por hora dejo de disparar.
+    if (!todoFallo && resumen.fallidas === 0 && faltaron === 0) { try { props_().setProperty('PRECIOS_OK_MS', String(Date.now())); } catch (eO) {} }
+
     toast_(resumen.actualizadas + ' hojas actualizadas, ' +
            resumen.sinCambio + ' sin cambios', 'PRECIOS', 6);
 
@@ -222,6 +225,28 @@ function descargarPrecios() {
     flushLog_();
     lock.releaseLock();
   }
+}
+
+/**
+ * Vigilante de precios (30-nov-2026). El activador por hora de descargarPrecios se ha quedado sin disparar por horas (27-nov: 44 h; 28-nov desde las 18:26 hasta que
+ * ella los bajo a mano). Esto NO depende de ese activador: lo llama la corrida de inventario (que si sigue viva) y, si los precios llevan mas de PRECIOS_VIGILA_MIN
+ * minutos sin una corrida completa y sin fallas, agenda descargarPrecios para dentro de 1 min (otra ejecucion, no se come el tiempo de la de inventario).
+ * No insiste mas de 1 vez cada 30 min. Si faltaba el sello (primera vez), lanza una de inmediato. Devuelve true si la agendo.
+ */
+var PRECIOS_VIGILA_MIN = 75, PRECIOS_VIGILA_ESPERA_MIN = 30;
+function preciosVigilar_() {
+  var p = props_(), ahora = Date.now();
+  var ok = Number(p.getProperty('PRECIOS_OK_MS') || 0);
+  if (ok && ahora - ok < PRECIOS_VIGILA_MIN * 60000) return false;
+  var ult = Number(p.getProperty('PRECIOS_VIGILA_MS') || 0);
+  if (ult && ahora - ult < PRECIOS_VIGILA_ESPERA_MIN * 60000) return false;
+  p.setProperty('PRECIOS_VIGILA_MS', String(ahora));
+  try {
+    tgUnaVez_('descargarPrecios', 60 * 1000);
+    logWarn_('PRECIOS', 'Vigilante: los precios ' + (ok ? 'llevan ' + Math.round((ahora - ok) / 60000) + ' min sin una corrida completa' : 'no tienen sello de ultima corrida buena') + ' (el activador por hora no disparo); los lanzo en 1 min');
+    flushLog_();
+    return true;
+  } catch (e) { return false; }
 }
 
 function descargarCombinacion_(master, banda) {
