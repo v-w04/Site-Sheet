@@ -35,6 +35,7 @@ function descargarTodoStock() {
     var a = descargarStock();
     Utilities.sleep(PAUSA_ENTRE_MS);
     var b = descargarNegativos();
+    try { if (a && b && a.estado !== 'error' && b.estado !== 'error') props_().setProperty('STOCK_OK_MS', String(Date.now())); } catch (eO) {}
     return { stock: a, negativos: b };
   } finally {
     // De paso revisa que la bajada del catálogo no se haya quedado colgada.
@@ -45,6 +46,21 @@ function descargarTodoStock() {
     lock.releaseLock();
     if (typeof saludProgramado_ === 'function') saludProgramado_();   // resumen de salud, 1 vez por hora
   }
+}
+
+/**
+ * Vigilante de inventario (30-nov-2026): su activador por hora dejo de disparar (ultima corrida buena 11:02 con Walmart vivo). Lo llama corridasVigilar_
+ * desde una corrida que si esta viva. Si el inventario lleva mas de 90 min sin bajar bien, lo lanza (ver vigilarLanzar_). 1 intento cada 30 min.
+ */
+function stockVigilar_() {
+  var p = props_(), ahora = Date.now();
+  var ok = Number(p.getProperty('STOCK_OK_MS') || 0);
+  if (ok && ahora - ok < 90 * 60000) return false;
+  var ult = Number(p.getProperty('STOCK_VIGILA_MS') || 0);
+  if (ult && ahora - ult < 30 * 60000) return false;
+  p.setProperty('STOCK_VIGILA_MS', String(ahora));
+  var que = ok ? 'el inventario lleva ' + Math.round((ahora - ok) / 60000) + ' min sin bajar bien' : 'el inventario no tiene sello de ultima bajada buena';
+  return vigilarLanzar_('STOCK', 'descargarTodoStock', que, function () { descargarTodoStock(); });
 }
 
 function bajarInventario_(ruta, nombreHoja, columnas, aplicarGuarda) {

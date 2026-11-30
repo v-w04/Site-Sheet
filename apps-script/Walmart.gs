@@ -140,6 +140,8 @@ function wmWalmartBajar(forzar) {
   try { repActualizar_(); } catch (e) { try { logErr_('REPUBLICAR', 'Republicar fallo: ' + String(e.message || e).split('\n')[0]); flushLog_(); } catch (x) {} }
   // Parrillas por KAM: se rehacen con la hoja Walmart ya al dia (solo reescriben si algo cambio)
   try { parActualizar_(); } catch (e) { try { logErr_('PARRILLAS', 'Parrillas fallo: ' + String(e.message || e).split('\n')[0]); flushLog_(); } catch (x) {} }
+  // 30-nov: esta corrida (cada 15 min) si sigue viva; si precios o inventario llevan mucho sin bajar, los relanza (Precios.gs, corridasVigilar_)
+  try { if (typeof corridasVigilar_ === 'function') corridasVigilar_(); } catch (eV) {}
   return res;
 }
 

@@ -241,12 +241,42 @@ function preciosVigilar_() {
   var ult = Number(p.getProperty('PRECIOS_VIGILA_MS') || 0);
   if (ult && ahora - ult < PRECIOS_VIGILA_ESPERA_MIN * 60000) return false;
   p.setProperty('PRECIOS_VIGILA_MS', String(ahora));
+  var que = ok ? 'llevan ' + Math.round((ahora - ok) / 60000) + ' min sin una corrida completa' : 'no tienen sello de ultima corrida buena';
+  return vigilarLanzar_('PRECIOS', 'descargarPrecios', 'los precios ' + que, function () {
+    var pres = PRECIOS_PRESUPUESTO_MS;
+    PRECIOS_PRESUPUESTO_MS = 150 * 1000;   // plan B corre dentro de otra ejecucion: menos tiempo, sigue donde se quedo (cursor)
+    try { descargarPrecios(); } finally { PRECIOS_PRESUPUESTO_MS = pres; }
+  });
+}
+
+/**
+ * Lanza fn en 1 min como ejecucion aparte (activador de una vez). Si Google no deja crear el activador (tope de 20 por cuenta/proyecto, cuenta sin permiso...),
+ * deja en el Log CUANTOS activadores ve esta cuenta y de que funcion (para ver cual falta o sobra) y corre planB aqui mismo, para que la corrida no se pierda.
+ */
+function vigilarLanzar_(etapa, fn, texto, planB) {
+  var resumen = '';
   try {
-    tgUnaVez_('descargarPrecios', 60 * 1000);
-    logWarn_('PRECIOS', 'Vigilante: los precios ' + (ok ? 'llevan ' + Math.round((ahora - ok) / 60000) + ' min sin una corrida completa' : 'no tienen sello de ultima corrida buena') + ' (el activador por hora no disparo); los lanzo en 1 min');
+    var por = {}, todos = ScriptApp.getProjectTriggers();
+    todos.forEach(function (t) { var h = t.getHandlerFunction(); por[h] = (por[h] || 0) + 1; });
+    resumen = ' | activadores de esta cuenta: ' + todos.length + ' (' + Object.keys(por).sort().map(function (h) { return h + ' x' + por[h]; }).join(', ') + ')';
+  } catch (eT) { resumen = ' | no pude leer los activadores de esta cuenta'; }
+  try {
+    tgUnaVez_(fn, 60 * 1000);
+    logWarn_(etapa, 'Vigilante: ' + texto + ' (su activador no disparo); lo lanzo en 1 min' + resumen);
     flushLog_();
     return true;
-  } catch (e) { return false; }
+  } catch (e) {
+    logWarn_(etapa, 'Vigilante: ' + texto + '; no pude agendar ' + fn + ' (' + String(e.message || e).split('\n')[0].slice(0, 90) + '), lo corro aqui mismo' + resumen);
+    flushLog_();
+    try { if (planB) planB(); } catch (eB) { try { logErr_(etapa, 'Vigilante: la corrida directa fallo: ' + String(eB.message || eB).split('\n')[0]); flushLog_(); } catch (x) {} }
+    return true;
+  }
+}
+
+/** Revisa precios e inventario. Lo llama una corrida que si esta viva (Walmart, cada 15 min) y tambien la de inventario. Nunca tumba a quien lo llama. */
+function corridasVigilar_() {
+  try { preciosVigilar_(); } catch (e1) {}
+  try { if (typeof stockVigilar_ === 'function') stockVigilar_(); } catch (e2) {}
 }
 
 function descargarCombinacion_(master, banda) {
