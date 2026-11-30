@@ -4,7 +4,7 @@ const dir = path.join(__dirname, '..', 'extension-cookie');
 let ok = 0, mal = 0;
 function t(c, m) { if (c) ok++; else { mal++; console.log('FALLA ' + m); } }
 const man = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
-t(man.version === '1.11.16', 'manifest 1.11.16');
+t(man.version === '1.11.17', 'manifest 1.11.17');
 t(JSON.stringify(man.permissions) === JSON.stringify(['cookies', 'storage', 'alarms', 'idle', 'tabs', 'scripting']), 'sin permisos nuevos');
 t(!man.permissions.includes('downloads') && man.host_permissions.length === 7, 'sin downloads ni hosts nuevos (la descarga usa fetch+blob)');
 t(!('options_page' in man) && !fs.existsSync(path.join(dir, 'options.html')) && !fs.existsSync(path.join(dir, 'options.js')), 'ya no hay pagina de opciones aparte');
@@ -35,7 +35,7 @@ const ids = [...pop.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
 t(ids.length === new Set(ids).size, 'ids unicos en popup.html (config y panel no chocan): ' + ids.filter((x, i) => ids.indexOf(x) !== i).join(','));
 t(/5-SUBIR-TODO y 5-AUTO son solo de la FORCEV/.test(pop), 'aclara lo exclusivo de FORCEV');
 t(/^\(\(\) => \{/.test(js.trim()) && /window\.configAlAbrir/.test(js), 'config.js va en su propio ambito y se abre perezoso');
-t(js.includes("raw.githubusercontent.com/v-w04/Site-Sheet/main/"), 'origen: GitHub main');
+t(js.includes("const REPO_RAW = 'https://site-sheet.pages.dev/ext/'") && !js.includes('raw.githubusercontent.com'), 'origen: site-sheet.pages.dev/ext/ (repo privado, sin GitHub)');
 t(js.includes("'extension-cookie-' + versionRemota + '.zip'") && js.includes("bajarBat('5-DELL.bat'") && js.includes("bajarBat('7-AUTOENCENDIDO.bat'"), 'baja zip por version, 5-DELL.bat y 7-AUTOENCENDIDO.bat');
 t(js.includes("replace(/\\r?\\n/g, '\\r\\n')"), 'los .bat salen con CRLF');
 t(!/innerHTML/.test(js) && !/innerHTML/.test(pjs), 'sin innerHTML');

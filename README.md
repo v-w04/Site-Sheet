@@ -339,6 +339,18 @@ GitHub es la fuente de verdad. Cada computadora es solo una copia de trabajo.
   de usuario, y estan en `.gitignore` a proposito.
 - Node.js, git y clasp instalados.
 
+### site-sheet.pages.dev: PIN y extension (29-nov-2026)
+
+- **PIN de entrada**: `functions/_middleware.js` (Cloudflare Pages Functions) pide un PIN antes de servir cualquier archivo de `docs/`.
+  El PIN vive en Cloudflare como secreto `APP_PIN`; lo pone `6-PIN.bat` (8 numeros al azar, se muestra una sola vez, no queda en ningun archivo).
+  Sin PIN puesto la pagina queda cerrada (503). 5 fallos = espera de 15 min. Galleta firmada por 30 dias; al cambiar el PIN se cierran las sesiones.
+- **Rutas abiertas a proposito** (sin datos privados): `/version.txt` y `/ext/*`.
+- **Extension y actualizadores sin GitHub**: `_ext_a_docs.js` (lo corre `5-SUBIR-TODO.bat` antes de subir) deja en `docs/ext/` el manifest vigente,
+  `extension-cookie-<version>.zip`, `paquete.zip` (lo baja `5-DELL.bat`), `5-DELL.bat` y `7-AUTOENCENDIDO.bat`. La extension (`REPO_RAW` en `config.js`)
+  y `5-DELL.bat` (`SS_URL`) leen de `https://site-sheet.pages.dev/ext/`. Por eso el repo de GitHub puede ser privado.
+  Nada de `apps-script/` ni credenciales va a `docs/ext/` (la extension no lleva claves).
+- Lo que SI sigue usando el repo privado: `git clone` / `git pull` (INSTALAR-SERVIDOR.bat, 6-SERVIDOR.bat, 0-ACTUALIZAR.bat) con la cuenta v-w04 entrada una vez por PC.
+
 ### Lo que no vive en ninguna computadora
 
 Las Script Properties (Odoo, token del site, ID del dashboard de Walmart,
@@ -353,7 +365,8 @@ Se capturan una sola vez desde el menu del Sheet y funcionan desde donde sea.
 4. Prender la API: https://script.google.com/home/usersettings → Google Apps
    Script API: ON  (con la cuenta desde la que subes codigo)
 5. `clasp login`
-6. `git clone https://github.com/v-w04/Site-Sheet.git "Site Sheet"`
+6. `git clone https://github.com/v-w04/Site-Sheet.git "Site Sheet"`  (el repo es privado: la primera vez GitHub pide entrar con la cuenta v-w04;
+   Git Credential Manager lo recuerda despues)
 
 ### La rutina, sin excepciones
 

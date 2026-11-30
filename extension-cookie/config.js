@@ -100,13 +100,13 @@ async function guardaOrden() {
 $('og').onclick = guardaOrden;
 
 // 26-nov: descargar la ultima extension y el actualizador desde GitHub (cualquier PC, sin carpeta de Cowork)
-const REPO_RAW = 'https://raw.githubusercontent.com/v-w04/Site-Sheet/main/';
+const REPO_RAW = 'https://site-sheet.pages.dev/ext/';   // 29-nov: el repo pasa a privado; la extension y los .bat se bajan de aqui (Cloudflare, sin PIN)
 let versionRemota = '';
 function numsDe(v) { const p = String(v).split('.').map(n => parseInt(n, 10) || 0); while (p.length < 3) p.push(0); return p; }
 function esMayor(a, b) { const x = numsDe(a), y = numsDe(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; }
 async function traer(ruta) {
   const r = await fetch(REPO_RAW + ruta + '?t=' + Date.now(), { cache: 'no-store' });
-  if (!r.ok) throw new Error(r.status === 404 ? 'ese archivo aun no esta en GitHub (falta correr 5-SUBIR-TODO.bat en la FORCEV)' : 'GitHub respondio ' + r.status);
+  if (!r.ok) throw new Error(r.status === 404 ? 'ese archivo aun no esta publicado (falta correr 5-SUBIR-TODO.bat en la FORCEV)' : 'el sitio respondio ' + r.status);
   return r;
 }
 function guardarArchivo(blob, nombre) {
@@ -119,11 +119,11 @@ async function revisaVersion() {
   try {
     const m = await (await traer('extension-cookie/manifest.json')).json();
     versionRemota = String(m.version || '');
-    if (!/^\d+\.\d+\.\d+$/.test(versionRemota)) throw new Error('version rara en GitHub');
-    if (esMayor(versionRemota, mia)) { el.className = 'msg aviso2'; el.textContent = 'Esta computadora v' + mia + ' · GitHub v' + versionRemota + ': hay versión nueva.'; }
-    else if (esMayor(mia, versionRemota)) { el.className = 'msg'; el.textContent = 'Esta computadora v' + mia + ' · GitHub v' + versionRemota + ' (falta subir esta).'; }
-    else { el.className = 'msg ok'; el.textContent = 'Al día: v' + mia + ' (igual que GitHub).'; }
-  } catch (e) { el.className = 'msg mal'; el.textContent = 'No pude revisar GitHub (' + (e && e.message ? e.message : 'sin internet') + ').'; }
+    if (!/^\d+\.\d+\.\d+$/.test(versionRemota)) throw new Error('version rara en el sitio');
+    if (esMayor(versionRemota, mia)) { el.className = 'msg aviso2'; el.textContent = 'Esta computadora v' + mia + ' · Publicada v' + versionRemota + ': hay versión nueva.'; }
+    else if (esMayor(mia, versionRemota)) { el.className = 'msg'; el.textContent = 'Esta computadora v' + mia + ' · Publicada v' + versionRemota + ' (falta subir esta).'; }
+    else { el.className = 'msg ok'; el.textContent = 'Al día: v' + mia + ' (igual que la publicada).'; }
+  } catch (e) { el.className = 'msg mal'; el.textContent = 'No pude revisar la versión publicada (' + (e && e.message ? e.message : 'sin internet') + ').'; }
 }
 $('dz').onclick = async () => {
   dice('dmsg', 'Bajando…');

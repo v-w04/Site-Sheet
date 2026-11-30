@@ -42,6 +42,10 @@ if errorlevel 1 goto FUGADETECTADA
 call :IZQ - "limpio" 7
 call :COLUMNAS
 
+REM 29-nov: deja al dia docs\ext (extension y actualizadores) para que Cloudflare los sirva sin PIN.
+where node >nul 2>&1
+if not errorlevel 1 if exist "_ext_a_docs.js" node "_ext_a_docs.js" >nul 2>&1
+
 call :BUSCARGIT
 
 call :IZQP AZUL "[2/4]" "  Apps Script"
