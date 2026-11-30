@@ -351,6 +351,12 @@ GitHub es la fuente de verdad. Cada computadora es solo una copia de trabajo.
   Nada de `apps-script/` ni credenciales va a `docs/ext/` (la extension no lleva claves).
 - Lo que SI sigue usando el repo privado: `git clone` / `git pull` (INSTALAR-SERVIDOR.bat, 6-SERVIDOR.bat, 0-ACTUALIZAR.bat) con la cuenta v-w04 entrada una vez por PC.
 
+### Monitor (30-nov-2026)
+
+`docs/monitor.html` (+ `monitor.js`, `monitor.css`) es el tablero oscuro: Reporte por area con ✅/⚠️/❌, computadoras (quien responde y quien tiene el turno),
+procesos (hoja Salud) y Log en vivo. Se actualiza solo cada 60 s con la accion `monitor` del Web App (`apps-script/Monitor.gs`, solo lectura, exige sesion;
+usa la misma sesion que el dashboard). Se abre con el PIN y luego con la contrasena del dashboard. Prueba: `pruebas/t132.js`.
+
 ### Lo que no vive en ninguna computadora
 
 Las Script Properties (Odoo, token del site, ID del dashboard de Walmart,

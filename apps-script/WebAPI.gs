@@ -80,6 +80,9 @@ function manejar_(e) {
 
     if (accion === 'catalogo') return json_({ ok: true, hojas: catalogoHojas_() });
 
+    // 30-nov: pagina de monitores (docs/monitor.html). Solo lectura.
+    if (accion === 'monitor') return json_(mnAtender_(p));
+
     if (accion === 'tabla') {
       var hoja = p.hoja;
       if (!hoja || !hojaPermitida_(hoja)) {

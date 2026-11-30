@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Monitor · Site Sheet</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="dark">
+<link rel="stylesheet" href="monitor.css">
+</head>
+<body>
+<header class="barra">
+  <div class="marca">
+    <span class="pulso" id="pulso" aria-hidden="true"></span>
+    <h1>Monitor</h1>
+    <span class="sub">Site Sheet</span>
+  </div>
+  <div class="conteo" id="conteo" aria-live="polite"></div>
+  <div class="acciones">
+    <span id="hace" class="hace">sin datos</span>
+    <button type="button" id="btnAct" class="boton">Actualizar</button>
+    <a class="enlace" href="index.html">Precios e inventario</a>
+  </div>
+</header>
+
+<div id="aviso" class="banner" role="alert" hidden></div>
+
+<main class="tablero" id="tablero" hidden>
+  <section class="col col--reporte" aria-labelledby="tRep">
+    <div class="cab">
+      <h2 id="tRep">Reporte</h2>
+      <label class="check"><input type="checkbox" id="soloProb"> Solo avisos y errores</label>
+    </div>
+    <div id="reporte"></div>
+  </section>
+
+  <div class="col col--lado">
+    <section aria-labelledby="tPc">
+      <div class="cab"><h2 id="tPc">Computadoras</h2></div>
+      <div id="pcs"></div>
+    </section>
+
+    <section aria-labelledby="tSal">
+      <div class="cab"><h2 id="tSal">Procesos</h2></div>
+      <div id="salud"></div>
+    </section>
+
+    <section aria-labelledby="tLog">
+      <div class="cab">
+        <h2 id="tLog">Log en vivo</h2>
+        <label class="check"><input type="checkbox" id="logProb"> Solo avisos y errores</label>
+      </div>
+      <div id="log" class="log"></div>
+    </section>
+  </div>
+</main>
+
+<div id="entrar" class="entrar" hidden>
+  <p>Para ver el monitor entra primero con tu contraseña.</p>
+  <a class="boton boton--prim" href="index.html">Entrar</a>
+</div>
+
+<script src="config.js"></script>
+<script src="monitor.js"></script>
+</body>
+</html>
