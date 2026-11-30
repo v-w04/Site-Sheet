@@ -61,3 +61,6 @@ _servidor.log
 
 # Estado local de _publicar.js (ultima version publicada y cuantas versiones hay): cada PC el suyo
 publicado-appsscript.json
+
+# Cloudflare wrangler (cache local, no se sube)
+.wrangler/

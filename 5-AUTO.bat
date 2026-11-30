@@ -65,6 +65,8 @@ REM Marca de vida: cada vuelta deja la hora aqui (asi se sabe que la tarea corre
 REM 27-nov (ella): la subida corre cada 5 min. Una sola vez pasa la tarea que ya existia de 15 a 5 min (cada5.ok); si falla lo anota y no insiste.
 if not exist "%CFG%\cada5.ok" call :CADA5
 call :HERMANOS
+REM 29-nov (ella): si existe pin-pedido.txt, esta vuelta pone el PIN de site-sheet.pages.dev SOLA (6-PIN.bat auto). El PIN queda en el Escritorio, nunca en este log.
+if exist "%CFG%\pin-pedido.txt" call :PIN
 if exist "%LOCK%" (
   powershell -NoProfile -ExecutionPolicy Bypass -Command "if (((Get-Date) - (Get-Item -LiteralPath $env:SS_LOCK).LastWriteTime).TotalMinutes -gt 30) { exit 1 } else { exit 0 }"
   if not errorlevel 1 exit /b 0
@@ -232,6 +234,17 @@ if errorlevel 1 (
   >>"%LOG%" echo %date% %time% hermano %HP%: NO pude crear su tarea %HT%
 ) else (
   >>"%LOG%" echo %date% %time% hermano %HP%: tarea %HT% creada ^(corre cada 15 min^)
+)
+exit /b 0
+
+:PIN
+del /f /q "%CFG%\pin-pedido.txt" >nul 2>&1
+>>"%LOG%" echo %date% %time% PIN de Site Sheet: lo pongo solo (6-PIN.bat auto)
+call "%RAIZ%6-PIN.bat" auto <nul >"%CFG%\pin-ultimo.txt" 2>&1
+if errorlevel 1 (
+  >>"%LOG%" echo %date% %time% PIN de Site Sheet: NO se pudo ^(ver .git\sitesheet-auto\pin-ultimo.txt^); corre 6-PIN.bat a mano
+) else (
+  >>"%LOG%" echo %date% %time% PIN de Site Sheet: puesto; esta en el Escritorio ^(PIN-Site-Sheet.txt^)
 )
 exit /b 0
 
