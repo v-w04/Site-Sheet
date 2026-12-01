@@ -39,6 +39,8 @@ const AHORA=new Date(Date.UTC(2026,10,27,20,30,0));ctx.wmAhoraMasMinutos_=m=>new
 const hojas={};
 const mk=(enc,filas)=>({getLastRow:()=>filas.length+1,getLastColumn:()=>enc.length,getName:()=>'x',getRange:(rr,c,nr)=>({getValues:()=>rr===1?[enc]:filas.slice(rr-2,rr-2+nr)})});
 ctx.getHoja_=n=>hojas[n];
+// 1-dic: hoja "No enviar precio" (en esta prueba existe y esta vacia; la prueba de verdad es t137)
+ctx.logWarn_=()=>{};ctx.logOk_=()=>{};ctx.vdLibro_=()=>({getSheetByName:()=>({})});const peTablaAntes=ctx.peTabla_;ctx.peTabla_=n=>n==='No enviar precio'?null:peTablaAntes(n);
 cargar('SubidaPrecios.gs');
 hojas['EXPORTAR']=mk(['SKU WALMART','PRECIO FINAL','PRECIO -2%','PRECIO CARGA'],[['A-1',100,98,99],['A-2','','',''],['A-3','','',''],['A-9',0,0,0]]);
 const p=ctx.spFilasPrecios_();

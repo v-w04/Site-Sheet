@@ -13,6 +13,8 @@ ctx.Utilities={formatDate:(d)=>d.toISOString().slice(0,16).replace('T',' ')};
 ctx.wmAUtc_=d=>new Date(d.getTime()+6*3600000);
 const AHORA=new Date(Date.UTC(2026,10,24,16,31,0));
 ctx.wmAhoraMasMinutos_=m=>new Date(AHORA.getTime()+m*60000);
+// 1-dic: hoja "No enviar precio" (en estas pruebas existe y esta vacia; la prueba de verdad es t137)
+ctx.logWarn_=()=>{};ctx.logOk_=()=>{};ctx.vdLibro_=()=>({getSheetByName:()=>({})});ctx.peTabla_=()=>null;ctx.peCol_=()=>-1;
 vm.runInContext(fs.readFileSync(__dirname+'/../apps-script/SubidaPrecios.gs','utf8'),ctx);
 // precios
 hojas['EXPORTAR']=mk(['SKU WALMART','PRECIO FINAL','PRECIO -2%','PRECIO CARGA'],[['A-1',100,98,99],['A-2',0,0,0],['A-1',1,1,1],['A-3',20339,19932.22,19939]]);

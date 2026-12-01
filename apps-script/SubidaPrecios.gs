@@ -37,7 +37,66 @@ function spFila_(sku, promo, iniMx, fin, finYaUtc) {
           wmAUtc_(iniMx), finYaUtc ? fin : wmAUtc_(fin)];
 }
 
-/** Precios normales desde EXPORTAR. Devuelve {filas, saltadas:[texto]}. */
+/* ================================================================== */
+/*  No enviar precio (1-dic-2026): SKU que Walmart rechaza y que no se vuelven a mandar ni en precios ni en killers.      */
+/*  Hoja "No enviar precio" (SKU WALMART · MOTIVO · FECHA): la crea la primera vez con los rechazos del 1-dic.             */
+/*  Para que un SKU vuelva a mandarse: borra su fila.                                                                      */
+/* ================================================================== */
+
+var SP_HOJA_NOENVIAR = 'No enviar precio';
+var SP_ENC_NOENVIAR = ['SKU WALMART', 'MOTIVO', 'FECHA'];
+var SP_NOENVIAR_INICIAL = [   // rechazos del reporte de errores de Walmart del 1-dic-2026 (precios)
+  ['HP-35D67AA-NEG-9383-MSI', 'Walmart 1-dic: SKU y ProductId no coinciden'],
+  ['AMA-53034095-NEG-4699', 'Walmart 1-dic: SKU y ProductId no coinciden'],
+  ['FUJ-2K0095810-BLA-3765-MSI', 'Walmart 1-dic: SKU y ProductId no coinciden'],
+  ['LOG-910007565-NEG-7548-3', 'Walmart 1-dic: SKU y ProductId no coinciden'],
+  ['SYL-SYLUS-NEG-8379', 'Walmart 1-dic: SKU y ProductId no coinciden'],
+  ['JBL-VFLEX2BLUAM-AZU-4952', 'Walmart 1-dic: SKU y ProductId no coinciden'],
+  ['AMA-FIRETVMAX4K-NEG-7969-OB', 'Walmart 1-dic: promocion obsoleta (esta UNPUBLISHED en Bloqueados)'],
+  ['ADA-AHD710P2TU31CBK-NEG-0424-CVA-MSI', 'Walmart 1-dic: error del sistema de Walmart'],
+  ['ADA-AHD710P2TU31CBK-NEG-0424-CVA', 'Walmart 1-dic: error del sistema de Walmart'],
+  ['ADA-AUSDH32GUICL10A1RA1-NEG-1926-CVA-MSI', 'Walmart 1-dic: error del sistema de Walmart'],
+  ['ADA-AUSDH32GUICL10A1RA1-NEG-1926-CVA', 'Walmart 1-dic: error del sistema de Walmart'],
+  ['KIN-DTXS64GB-NEG-8651-CVA-MSI', 'Walmart 1-dic: error del sistema de Walmart'],
+  ['KIN-DTXS64GB-NEG-8651-CVA', 'Walmart 1-dic: error del sistema de Walmart'],
+  ['KIN-SDCS3128GB-NEG-8453-CVA-MSI', 'Walmart 1-dic: error del sistema de Walmart'],
+  ['KIN-SDCS3128GB-NEG-8453-CVA', 'Walmart 1-dic: error del sistema de Walmart'],
+  ['CDP-RUPR508-NEG-0291-CVA', 'Walmart 1-dic: error del sistema de Walmart']
+];
+
+/** Mapa { sku en minusculas: true } con los SKU de una tabla leida por peTabla_ (columna SKU WALMART). Sin hoja = vacio. */
+function spNoEnviarDe_(tabla) {
+  var mapa = Object.create(null);
+  if (!tabla) return mapa;
+  var iS = peCol_(tabla, ['SKU WALMART']);
+  if (iS < 0) return mapa;
+  tabla.filas.forEach(function (f) { var k = String(f[iS] == null ? '' : f[iS]).trim().toLowerCase(); if (k) mapa[k] = true; });
+  return mapa;
+}
+
+/** Crea la hoja la primera vez (con los rechazos del 1-dic). Si ya existe, no se toca: tu lista manda. */
+function spNoEnviarAsegurar_() {
+  if (vdLibro_().getSheetByName(SP_HOJA_NOENVIAR)) return false;
+  var h = vdHoja_(SP_HOJA_NOENVIAR);
+  if (h.getLastRow() < 1) {
+    h.getRange(1, 1, 1, SP_ENC_NOENVIAR.length).setValues([SP_ENC_NOENVIAR]);
+    h.getRange(1, 1, 1, SP_ENC_NOENVIAR.length).setFontWeight('bold');
+  }
+  var hoy = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+  var filas = SP_NOENVIAR_INICIAL.map(function (x) { return [x[0], x[1], hoy]; });
+  vdEscribir_(h, SP_ENC_NOENVIAR, filas, { clave: 'ESCR_COLS|' + SP_HOJA_NOENVIAR, texto: SP_ENC_NOENVIAR, vacioOk: true });
+  if (h.getFrozenRows() < 1) h.setFrozenRows(1);
+  logOk_(SP_ETAPA, 'Cree la hoja "' + SP_HOJA_NOENVIAR + '" con ' + filas.length + ' SKU que Walmart rechazo el 1-dic. Esos ya no se mandan.');
+  return true;
+}
+
+/** La lista que se aplica al armar un archivo. Si algo falla con la hoja, se avisa y se arma el archivo igual (nunca frena la subida). */
+function spNoEnviarMapa_() {
+  try { spNoEnviarAsegurar_(); return spNoEnviarDe_(peTabla_(SP_HOJA_NOENVIAR)); }
+  catch (e) { logWarn_(SP_ETAPA, 'No pude leer la hoja "' + SP_HOJA_NOENVIAR + '": ' + String(e && e.message || e).split('\n')[0]); return Object.create(null); }
+}
+
+/** Precios normales desde EXPORTAR. Devuelve {filas, saltadas:[texto], excluidos:[sku]}. */
 function spFilasPrecios_() {
   var h = getHoja_(SP_HOJA_EXPORTAR);
   if (!h || h.getLastRow() < 2) throw new Error('No hay datos en la hoja "' + SP_HOJA_EXPORTAR + '".');
@@ -46,31 +105,33 @@ function spFilasPrecios_() {
   var ini = wmAhoraMasMinutos_(WM_MIN_ADELANTO), fin = spFinPrecios_();
   var mano = {};   // 27-nov: hoja Precios a mano (SKU sin precio del site). Se lee aqui tambien por si EXPORTAR aun no se recalculo despues de que pusiste el precio.
   try { if (typeof exManoLeer_ === 'function') mano = exManoLeer_().mano; } catch (eM) { mano = {}; }
-  var filas = [], saltadas = [], vistos = {};
+  var filas = [], saltadas = [], excluidos = [], vistos = {}, noEnviar = spNoEnviarMapa_();
   d.forEach(function (r) {
     var sku = String(r[c['SKU WALMART']] || '').trim();
     if (!sku || vistos[sku]) return;
     vistos[sku] = true;
+    if (noEnviar[sku.toLowerCase()]) { excluidos.push(sku); return; }
     var promo = Number(r[c['PRECIO CARGA']]);
     if (!(promo > 0) && mano[sku.toLowerCase()] > 0) promo = mano[sku.toLowerCase()];   // tu precio, tal cual
     if (!(promo > 0)) { saltadas.push(sku + ' (sin precio: ponlo en la hoja Precios a mano)'); return; }
     filas.push(spFila_(sku, promo, ini, fin, false));
   });
-  return { filas: filas, saltadas: saltadas };
+  return { filas: filas, saltadas: saltadas, excluidos: excluidos };
 }
 
-/** Killers vigentes desde Killers activos. Devuelve {filas, saltadas:[texto]}. */
+/** Killers vigentes desde Killers activos. Devuelve {filas, saltadas:[texto], excluidos:[sku]}. */
 function spFilasKillers_() {
   var h = getHoja_(SP_HOJA_KACT);
   if (!h || h.getLastRow() < 2) throw new Error('No hay datos en la hoja "' + SP_HOJA_KACT + '".');
   var c = colsHoja_(h, ['SKU', 'Precio negociado', 'Fecha formato'], ['Inicio de la oferta']);
   var d = h.getRange(2, 1, h.getLastRow() - 1, h.getLastColumn()).getValues();
   var ini0 = wmAhoraMasMinutos_(WM_MIN_ADELANTO);
-  var filas = [], saltadas = [], vistos = {};
+  var filas = [], saltadas = [], excluidos = [], vistos = {}, noEnviar = spNoEnviarMapa_();
   d.forEach(function (r) {
     var sku = String(r[c.SKU] || '').trim();
     if (!sku || vistos[sku]) return;
     vistos[sku] = true;
+    if (noEnviar[sku.toLowerCase()]) { excluidos.push(sku); return; }
     var neg = Number(r[c['Precio negociado']]);
     if (!(neg > 0)) { saltadas.push(sku + ' (sin precio negociado)'); return; }
     var fin = r[c['Fecha formato']];
@@ -82,7 +143,7 @@ function spFilasKillers_() {
     if (fin.getTime() <= wmAUtc_(ini).getTime()) { saltadas.push(sku + ' (ya vencio)'); return; }
     filas.push(spFila_(sku, neg, ini, fin, true));   // Fecha formato ya es UTC
   });
-  return { filas: filas, saltadas: saltadas };
+  return { filas: filas, saltadas: saltadas, excluidos: excluidos };
 }
 
 function spFmtUtc_(d) { return Utilities.formatDate(d, TZ, 'yyyy-MM-dd HH:mm'); }
@@ -113,7 +174,7 @@ function spPreparar_(p) {
     var job = 'sp' + Date.now();
     var info = { job: job, tipo: tipo, n: r.filas.length, saltadas: r.saltadas.length, inicio_utc: spFmtUtc_(r.filas[0][9]), fin_utc: spFmtUtc_(r.filas[0][10]), archivo: archivo.getName(), hora: Date.now(), estado: 'entregado' }; // col-fija: fila armada por spFila_ en este archivo (J=9, K=10)
     props_().setProperty(SP_PROP_ULTIMA, JSON.stringify(info));
-    logInfo_(SP_ETAPA, 'Archivo de ' + tipo + ' listo para la extension: ' + info.n + ' SKUs, inicio ' + info.inicio_utc + ' UTC' + (r.saltadas.length ? ', ' + r.saltadas.length + ' saltados' : ''), { job: job, archivo: info.archivo, saltadas: r.saltadas.slice(0, 20) });
+    logInfo_(SP_ETAPA, 'Archivo de ' + tipo + ' listo para la extension: ' + info.n + ' SKUs, inicio ' + info.inicio_utc + ' UTC' + (r.saltadas.length ? ', ' + r.saltadas.length + ' saltados' : '') + (r.excluidos && r.excluidos.length ? ', ' + r.excluidos.length + ' en No enviar precio' : ''), { job: job, archivo: info.archivo, saltadas: r.saltadas.slice(0, 20) });
     flushLog_();
     return { ok: true, job: job, tipo: tipo, nombre: archivo.getName(), n: info.n, saltadas: r.saltadas.slice(0, 30), nSaltadas: r.saltadas.length,
              inicio_utc: info.inicio_utc, fin_utc: info.fin_utc, base64: Utilities.base64Encode(bytes) };
@@ -199,8 +260,9 @@ function spMenuArmar_(tipo) {
     if (tipo === 'precios' && ok && Date.now() - ok > 120 * 60000) aviso = 'Los precios del site son de hace ' + Math.round((Date.now() - ok) / 3600000) + ' h. Corre antes "💲 Actualizar precios y killers".';
   } catch (eA) {}
   if (r.saltadas.length) aviso += (aviso ? ' ' : '') + r.saltadas.length + ' SKU saltados por no tener precio (no van en el archivo).';
+  if (r.excluidos && r.excluidos.length) aviso += (aviso ? ' ' : '') + r.excluidos.length + ' SKU no van porque estan en la hoja "' + SP_HOJA_NOENVIAR + '".';
   var iniUtc = spFmtUtc_(r.filas[0][9]);   // col-fija: la fila la armo spFila_ en este mismo archivo (J = inicio)
-  logOk_(SP_ETAPA, 'Archivo de ' + tipo + ' (a mano): ' + r.filas.length + ' SKUs, inicio ' + iniUtc + ' UTC, ' + archivo.getName() + (r.saltadas.length ? ', ' + r.saltadas.length + ' saltados' : ''), { saltadas: r.saltadas.slice(0, 20) });
+  logOk_(SP_ETAPA, 'Archivo de ' + tipo + ' (a mano): ' + r.filas.length + ' SKUs, inicio ' + iniUtc + ' UTC, ' + archivo.getName() + (r.saltadas.length ? ', ' + r.saltadas.length + ' saltados' : '') + (r.excluidos && r.excluidos.length ? ', ' + r.excluidos.length + ' en No enviar precio' : ''), { saltadas: r.saltadas.slice(0, 20), excluidos: (r.excluidos || []).slice(0, 30) });
   flushLog_();
   return { ok: true, titulo: tipo === 'precios' ? 'Archivo de precios para Walmart' : 'Archivo de killers para Walmart', n: r.filas.length,
            url: archivo.getDownloadUrl(), nombre: archivo.getName(), limite: limite, aviso: aviso };
