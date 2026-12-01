@@ -122,8 +122,11 @@ if /i not "%AUTO%"=="auto" call :IZQ - "ok" 7
 
 REM ---- [4/4] Copiar a la carpeta de la extension ----
 if /i not "%AUTO%"=="auto" call :IZQP AZUL "[4/4]" "  Copiando archivos"
-robocopy "!ORIGEN!" "!CARPETA!" /E /R:2 /W:2 /NFL /NDL /NJH /NJS /NP >nul
+REM 1-dic: robocopy sin /IS salta los archivos con el mismo tamano y la misma fecha. El zip trae fecha fija (2026-01-01) y "1.11.17" mide igual que "1.11.18",
+REM por eso el manifest.json se quedaba viejo y la carpeta nunca llegaba a la version nueva. /IS /IT copia aunque se vean iguales; despues el manifest se copia a fuerza y de ultimo.
+robocopy "!ORIGEN!" "!CARPETA!" /E /IS /IT /R:2 /W:2 /NFL /NDL /NJH /NJS /NP >nul
 if errorlevel 8 goto FALLOCOPIA
+copy /y "!ORIGEN!\manifest.json" "!CARPETA!\manifest.json" >nul 2>&1
 
 REM ---- Verificar de verdad: la version de la carpeta debe ser la que bajo ----
 powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $a=(Get-Content -Raw -LiteralPath (Join-Path $env:SS_CARPETA 'manifest.json') | ConvertFrom-Json).version; $b=(Get-Content -Raw -LiteralPath (Join-Path $env:SS_ORIGEN 'manifest.json') | ConvertFrom-Json).version; if ($a -eq $b) { Write-Output $a; exit 0 } else { Write-Output ('carpeta ' + $a + ' pero GitHub ' + $b); exit 1 } } catch { Write-Output $_.Exception.Message; exit 1 }" > "%CFG%\v.txt" 2>&1
