@@ -75,48 +75,6 @@ function wmIdx_(h) {
   return o;
 }
 
-/* Filas 1 a 9 de la hoja Price, tal cual vienen de Walmart. */
-var WM_TPL_PRICE = [
-  ['Version=5.0.20250801-18_47_55,PRICE_AND_PROMOTION,price-mp,es,external,Price,7,7', '', '', '', '', '', '', '', '', '', ''],
-  ['', '', '', 'SKU', 'Price & Promotion', '', '', '', '', '', ''],
-  ['', '', '', '', '', '', 'Promo (promotionInformation)', '', '', '', ''],
-  ['', '', '', '', 'MSRP', 'Selling Price', 'Promo Setting Action', 'Promo Type', 'Promo Price', 'Promo Price Start Date', 'Promo Price End Date'],
-  ['', '', '', 'sku', 'msrp', 'price', 'promotionSettingAction', 'promotionType', 'promotionPrice', 'promotionPriceStartDateTime', 'promotionPriceEndDateTime'],
-  ['', '', '', 'Alphanumeric, 50 characters - The string of letters and/or numbers a partner uses to identify the item. Walmart includes this value in all communications regarding item information such as orders. Example: TRVAL28726', 'Decimal, Value range: 0 to 99999999 - Manufacturer\'s suggested retail price. This is not the price that Walmart customers will pay for your product. You can use up to 8 digits before the decimal place. Do not use commas or dollar signs. Example: 19.95', 'Decimal, Value range: 0 to 99999999999999 - The price the customer pays for the product. Please do not use commas or currency symbols. Example: 100.33', 'Closed List - Sellers can define the promotion setting action based on either create/ delete or replace all promotion', 'Closed List - Sellers can choose between reduced or clearance badge to display on site for their promotion.', 'Decimal, Value range: 0 to 99999999999999 - The price you use when running a sale on that item. Promo Price price can be scheduled in future.', 'DateTime, Start date and time for the promotion. Format: YYYY-MM-DD hh:mm:ss', 'DateTime, End date and time for the promotion. Format: YYYY-MM-DD hh:mm:ss'],
-  ['', '', '', '', '', '', 'Promo (promotionInformation)', '', '', '', ''],
-  ['', '', '', 'SKU', 'MSRP', 'Precio', 'Acción para la promoción', 'Tipo de promoción', 'Precio promocional', 'Fecha de inicio', 'Fecha de término'],
-  ['', '', '', 'Alphanumeric, 50 characters - La cadena de letras y/o números que un socio utiliza para identificar el artículo. Walmart incluye este valor en todas las comunicaciones relacionadas con la información del artículo, como los pedidos.', 'Decimal, Value range: 0 to 99999999 - Es el precio de venta sugerido por el fabricante. Este no es el precio que el cliente pagará por el producto. Puedes usar hasta 8 dígitos. No uses comas ni símbolos de divisa. Ejemplo: 14990', 'Decimal, Value range: 0 to 99999999999999 - Es el precio que el cliente paga por el producto. En caso de que estés configurando un precio promocional, este corresponde al precio base del producto (precio tachado). No uses comas ni símbolos de divisa. Ejemplo: 14990', 'Closed List - Lista cerrada – Los sellers pueden definir la acción para la promoción: Crear, Eliminar o Reemplazar todo.', 'Closed List - Lista cerrada – Los sellers pueden elegir si quieren que se vea la etiqueta de rebaja o de liquidación para su promoción.', 'Decimal, Value range: 0 to 99999999999999 - Es el precio reducido que se mostrará durante el periodo promocional. El precio promocional puede programarse para fechas futuras.', 'DateTime, Fecha y hora - Fecha y hora de inicio de la promoción. Formato: AAAA-MM-DD HH:MM:SS. Ejemplo: 2025-05-10 15:30:00', 'DateTime, Fecha y hora - Fecha y hora de término de la promoción. Formato: AAAA-MM-DD HH:MM:SS. Ejemplo: 2025-06-15 15:30:00']
-];
-
-/* Hoja oculta Hidden_price-mp, tal cual. */
-var WM_TPL_HIDDEN = [
-  ['ColHeader', 'promotionInformation', 'promotionInformation_promotionType', 'promotionName', 'promotionInformation_promotionPrice', 'price', 'msrp', 'promotionInformation_promotionSettingAction', 'promoid', 'sku', 'promotionInformation_promotionPriceStartDateTime', 'promotionInformation_promotionPriceEndDateTime', 'promotionGroupAction'],
-  ['Attribute Name', 'Promo', 'Promo Type', 'Promo name (BE)', 'Promo Price', 'Selling Price', 'MSRP', 'Promo Setting Action', 'Promo ID', 'SKU', 'Promo Price Start Date', 'Promo Price End Date', 'Promo action (BE)'],
-  ['Attribute XML Name', 'promotionInformation', 'promotionType', 'promotionName', 'promotionPrice', 'price', 'msrp', 'promotionSettingAction', 'promoid', 'sku', 'promotionPriceStartDateTime', 'promotionPriceEndDateTime', 'promotionGroupAction'],
-  ['Requirement Level', 'Recommended', 'Recommended', 'Recommended', 'Recommended', 'Recommended', 'Recommended', 'Required', 'Recommended', 'Required', 'Recommended', 'Recommended', 'Recommended'],
-  ['Data Type', 'Object', 'String', 'String', 'Decimal', 'Decimal', 'Decimal', 'String', 'String', 'String', 'DateTime', 'DateTime', 'String'],
-  ['Member XML', '', '', '', '', '', '', '', '', '', '', '', ''],
-  ['Container XML', '', 'promotionInformation', '', 'promotionInformation', '', '', 'promotionInformation', '', '', 'promotionInformation', 'promotionInformation', ''],
-  ['XSD Group Name', 'Price', 'Price', 'Price', 'Price', 'Price', 'Price', 'Price', 'Price', 'Price', 'Price', 'Price', 'Price'],
-  ['JSON Path', 'Price', 'Price', 'Price', 'Price', 'Price', 'Price', 'Price', 'Price', 'Price', 'Price', 'Price', 'Price'],
-  ['Is Multiselect', 'N', 'N', 'N', 'N', 'N', 'N', 'N', 'N', 'N', 'N', 'N', 'N'],
-  ['Is Deletable', '', '', '', '', '', '', '', '', '', '', '', ''],
-  ['Strip Values', '', '', '', '', '', '', '', '', '', '', '', ''],
-  ['Product Type', '', '', '', '', '', '', '', '', '', '', '', ''],
-  ['Read Only', '', '', '', '', '', '', '', '', '', '', '', ''],
-  ['Restrict Edit', '', '', 'Partner', '', '', '', '', '', '', '', '', 'Partner'],
-  ['Is Multi Locale Enabled', '', '', '', '', '', '', '', '', '', '', '', ''],
-  ['locale', '', '', '', '', '', '', '', '', '', '', '', ''],
-  ['Is Hidden', '', '', '', '', '', '', '', '', '', '', '', ''],
-  ['', '', '', '', '', '', '', '', '', '', '', '', ''],
-  ['data_row:9', '', '', '', '', '', '', '', '', '', '', '', ''],
-  ['Price', '', '', '', '', '', '', '', '', '', '', '', ''],
-  ['valid values header', '', 'promotionInformation_promotionType', '', '', '', '', 'promotionInformation_promotionSettingAction', '', '', '', '', 'promotionGroupAction'],
-  ['valid values', '', 'Liquidación', '', '', '', '', 'Crear', '', '', '', '', 'Add'],
-  ['', '', 'Rebaja', '', '', '', '', 'Eliminar', '', '', '', '', 'Remove'],
-  ['', '', '', '', '', '', '', 'Reemplazar todo', '', '', '', '', '']
-];
-
 /* ================================================================== */
 /*  1. Armar la hoja de trabajo                                        */
 /* ================================================================== */
@@ -867,112 +825,15 @@ function wmGenerarArchivo() {
   return archivo.getUrl();
 }
 
+/**
+ * Arma el .xlsx de Walmart sobre la plantilla de Excel (WalmartPlantilla.gs) y lo guarda en la carpeta "Archivos Walmart" de Drive.
+ * 1-dic: el que salia de exportar un Google Sheet lo rechazo Walmart ("unexpected error"); este es el mismo empaquetado de tu Precio.xlsx.
+ */
 function wmConstruirXlsx_(filas) {
   var tz = SpreadsheetApp.getActive().getSpreadsheetTimeZone();
   var nombre = 'Walmart_Precios_' + Utilities.formatDate(new Date(), tz, 'yyyyMMdd_HHmm');
-
-  var tmp = SpreadsheetApp.create(nombre);
-  var idTmp = tmp.getId();
-
-  try {
-    tmp.setSpreadsheetTimeZone(tz);
-
-    // --- hoja oculta ---
-    var oculta = tmp.getSheets()[0].setName('Hidden_price-mp');
-    wmAjustar_(oculta, WM_TPL_HIDDEN.length, 13);
-    oculta.getRange(1, 1, WM_TPL_HIDDEN.length, 13).setValues(WM_TPL_HIDDEN);
-
-    // --- hoja Price ---
-    var price = tmp.insertSheet('Price');
-    var totalFilas = 9 + filas.length;
-    wmAjustar_(price, totalFilas, 11);
-
-    price.getRange(1, 1, 9, 11).setValues(WM_TPL_PRICE);
-
-    if (filas.length) {
-      // Formatos identicos a los de tus archivos: D y E en General,
-      // F e I en 0.00, G y H en texto, J y K como fecha-hora.
-      price.getRange(10, 6, filas.length, 1).setNumberFormat('0.00');
-      price.getRange(10, 7, filas.length, 2).setNumberFormat('@');
-      price.getRange(10, 9, filas.length, 1).setNumberFormat('0.00');
-      price.getRange(10, 10, filas.length, 2).setNumberFormat('yyyy-mm-dd hh:mm:ss');
-      price.getRange(10, 1, filas.length, 11).setValues(filas);
-    }
-    wmFormatoPlantilla_(price, filas.length);   // 1-dic: que se vea como la plantilla original de Walmart (colores, celdas combinadas, anchos, filas ocultas)
-
-    oculta.hideSheet();
-    tmp.setActiveSheet(price);
-    SpreadsheetApp.flush();
-
-    // --- exportar a xlsx (Api.gs, con reintentos) ---
-    var blob = exportarXlsx_(idTmp, nombre + '.xlsx');
-
-    var carpeta = wmCarpeta_();
-    return carpeta.createFile(blob);
-
-  } finally {
-    try { DriveApp.getFileById(idTmp).setTrashed(true); } catch (e) {}
-  }
-}
-
-/**
- * Da a la hoja Price el mismo aspecto que la plantilla original de Walmart (la de Precio.xlsx hecho a mano): titulos con color,
- * celdas combinadas, anchos, filas 1 y 5 ocultas (version y nombres internos), datos en Arial 10 con borde.
- * Solo cambia el aspecto: no mueve ni cambia ningun dato.
- */
-function wmFormatoPlantilla_(price, nFilas) {
-  var NARANJA = '#F5863D', DURAZNO = '#F9DDCC', GRIS_CLARO = '#F2F2F2', GRIS_MEDIO = '#D9D9D9', GRIS_TEXTO = '#808080', NEGRO = '#000000';
-  var ult = 9 + nFilas;
-  var todo = price.getRange(1, 1, ult, 11);
-  todo.setFontFamily('Calibri').setFontSize(11).setFontColor(NEGRO).setFontWeight('normal');
-
-  // anchos (px ~ 7 x caracteres del original): A 30, B y C 13, D 47.9, E 25.7, F 20, G 34, H 27, I 20, J 30, K 13
-  [215, 96, 96, 340, 185, 145, 243, 194, 145, 215, 96].forEach(function (px, i) { price.setColumnWidth(i + 1, px); });
-
-  // combinadas, como en la plantilla
-  ['D2:D4', 'E2:K2', 'G3:K3', 'G7:K7'].forEach(function (a) { price.getRange(a).merge(); });
-
-  // Titulo "SKU" y "Price & Promotion"
-  price.getRange('D2:D4').setBackground(GRIS_CLARO).setFontSize(13).setFontWeight('bold').setFontColor(GRIS_TEXTO).setHorizontalAlignment('center').setVerticalAlignment('middle');
-  price.getRange('E2:K2').setBackground(NARANJA).setFontSize(16).setFontColor('#FFFFFF').setVerticalAlignment('middle');
-  price.getRange('E3:K3').setBackground(DURAZNO).setFontSize(12).setHorizontalAlignment('center').setVerticalAlignment('middle');
-  price.getRange('G3:K3').setBorder(null, true, null, true, null, null, NARANJA, SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
-  price.getRange('D4:K4').setFontSize(12);
-  price.getRange('E4:K4').setFontWeight('bold').setHorizontalAlignment('center').setVerticalAlignment('middle');
-  price.getRange('D5:K5').setFontSize(12).setHorizontalAlignment('center');
-  price.getRange('D6:K6').setFontSize(12);
-  price.getRange('D7').setBackground(GRIS_MEDIO).setFontSize(12).setHorizontalAlignment('center').setVerticalAlignment('middle');
-  price.getRange('E7:K7').setBackground(DURAZNO).setFontSize(12).setHorizontalAlignment('center').setVerticalAlignment('middle');
-  price.getRange('G7:K7').setBorder(null, true, null, true, null, null, NARANJA, SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
-  price.getRange('D8').setBackground(GRIS_CLARO).setFontSize(13).setFontWeight('bold').setFontColor(GRIS_TEXTO).setHorizontalAlignment('center').setVerticalAlignment('middle');
-  price.getRange('E8:K8').setFontSize(12).setFontWeight('bold').setHorizontalAlignment('center').setVerticalAlignment('middle');
-  price.getRange('D9:K9').setFontSize(12);
-
-  // alturas y filas ocultas (1 = version de la plantilla, 5 = nombres internos de los campos)
-  price.setRowHeight(2, 67);
-  [4, 5, 6].forEach(function (f) { price.setRowHeight(f, 21); });
-  [8, 9].forEach(function (f) { price.setRowHeight(f, 22); });
-  price.hideRows(1);
-  price.hideRows(5);
-
-  // datos: SKU, precio y precio promocional en Arial 10 con borde (como los archivos hechos a mano)
-  if (nFilas > 0) {
-    [4, 6, 9].forEach(function (c) {
-      var r = price.getRange(10, c, nFilas, 1);
-      r.setFontFamily('Arial').setFontSize(10).setWrap(true)
-        .setBorder(true, true, true, true, true, true, '#CCCCCC', SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
-      if (c !== 4) r.setHorizontalAlignment('right');
-    });
-  }
-}
-
-function wmAjustar_(hoja, filas, cols) {
-  var sf = hoja.getMaxRows() - Math.max(filas, 1);
-  if (sf > 0) hoja.deleteRows(Math.max(filas, 1) + 1, sf);
-  if (sf < 0) hoja.insertRowsAfter(hoja.getMaxRows(), -sf);
-  var sc = hoja.getMaxColumns() - cols;
-  if (sc > 0) hoja.deleteColumns(cols + 1, sc);
-  if (sc < 0) hoja.insertColumnsAfter(hoja.getMaxColumns(), -sc);
+  var blob = wmXlsxDePlantilla_(filas, nombre + '.xlsx');
+  return wmCarpeta_().createFile(blob);
 }
 
 function wmCarpeta_() {
