@@ -56,6 +56,8 @@ var BOT_MENU = [
   {"sec": "💲 Precios › 🏷 Cambio de precios (pasos 1 a 5)", "etiqueta": "3 · ✖️ Aplicar factor de precio", "fn": "wmAplicarFactor", "modo": "confirmar", "motivo": ""},
   {"sec": "💲 Precios › 🏷 Cambio de precios (pasos 1 a 5)", "etiqueta": "4 · 📅 Aplicar fechas", "fn": "wmAplicarFechas", "modo": "confirmar", "motivo": ""},
   {"sec": "💲 Precios › 🏷 Cambio de precios (pasos 1 a 5)", "etiqueta": "5 · 📄 GENERAR ARCHIVO WALMART", "fn": "wmGenerarArchivo", "modo": "sheet", "motivo": "Necesita tu selección o una ventana con opciones dentro de la hoja."},
+  {"sec": "💲 Precios › ⬆️ Subir a Walmart (a mano)", "etiqueta": "1 · 📄 Archivo de precios (descargar)", "fn": "spMenuArchivoPrecios", "modo": "sheet", "motivo": "Abre una ventana con el enlace de descarga dentro de la hoja."},
+  {"sec": "💲 Precios › ⬆️ Subir a Walmart (a mano)", "etiqueta": "2 · 📄 Archivo de killers (descargar)", "fn": "spMenuArchivoKillers", "modo": "sheet", "motivo": "Abre una ventana con el enlace de descarga dentro de la hoja."},
   {"sec": "📈 Ventas", "etiqueta": "🗃️ Bajar histórico de ventas Walmart (site)", "fn": "ventasHistoricoBajar", "modo": "ok", "motivo": ""},
   {"sec": "📈 Ventas", "etiqueta": "📈 Bajar ventas 30 dias", "fn": "ventas30Bajar", "modo": "ok", "motivo": ""},
   {"sec": "📈 Ventas › 💰 Venta total y killers (resumen del mes)", "etiqueta": "💰 Actualizar ventas con killer", "fn": "ventasKillersActualizar", "modo": "ok", "motivo": ""},

@@ -55,6 +55,9 @@ function onOpen() {
           .addItem('3 · ✖️ Aplicar factor de precio', 'wmAplicarFactor')
           .addItem('4 · 📅 Aplicar fechas', 'wmAplicarFechas')
           .addItem('5 · 📄 GENERAR ARCHIVO WALMART', 'wmGenerarArchivo'))
+        .addSubMenu(ui.createMenu('⬆️ Subir a Walmart (a mano)')
+          .addItem('1 · 📄 Archivo de precios (descargar)', 'spMenuArchivoPrecios')
+          .addItem('2 · 📄 Archivo de killers (descargar)', 'spMenuArchivoKillers'))
     )
     .addSubMenu(
       ui.createMenu('📈 Ventas')

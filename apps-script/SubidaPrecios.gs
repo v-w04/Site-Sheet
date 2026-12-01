@@ -148,3 +148,60 @@ function spRecibirResultado_(p) {
   flushLog_();
   return { ok: true };
 }
+
+/* ================================================================== */
+/*  A MANO desde el menu (1-dic-2026): arma el mismo archivo que sube la extension, lo deja en Drive y da el enlace.      */
+/*  Ella lo baja y lo sube en Seller Center; la subida automatica sigue siendo el boton de la extension.                 */
+/* ================================================================== */
+
+function spMenuArchivoPrecios() { spMenuArchivo_('precios'); }
+function spMenuArchivoKillers() { spMenuArchivo_('killers'); }
+
+function spMenuArchivo_(tipo) {
+  var ui = SpreadsheetApp.getUi();
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(60000)) { dlgInfo_('Archivo de ' + tipo, 'Otra corrida tiene el candado. Intenta en un minuto.', 'aviso'); return; }
+  var res;
+  try {
+    res = spMenuArmar_(tipo);
+  } catch (e) {
+    logErr_(SP_ETAPA, 'No pude armar el archivo de ' + tipo + ' (a mano): ' + (e && e.message ? e.message : e)); flushLog_();
+    lock.releaseLock();
+    dlgInfo_('Archivo de ' + tipo, 'No se pudo armar el archivo.\n\n' + String(e && e.message ? e.message : e), 'error');
+    return;
+  }
+  lock.releaseLock();
+  if (!res.ok) { dlgInfo_('Archivo de ' + tipo, res.texto, 'error'); return; }
+  var html = HtmlService.createHtmlOutput(
+    '<style>body{font-family:Arial,sans-serif;margin:16px;color:#222;line-height:1.45}a.b{display:inline-block;background:#0071DC;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:bold;margin:8px 0}' +
+    '.w{color:#8a5a00;margin-top:10px}.s{color:#555;font-size:13px;margin-top:12px}</style>' +
+    '<b>' + dhEsc_(res.titulo) + '</b><br>' + dhEsc_(res.n + ' SKUs') + '<br>' +
+    '<a class="b" href="' + dhEsc_(res.url) + '" target="_blank">⬇️ Descargar ' + dhEsc_(res.nombre) + '</a><br>' +
+    '<div><b>Súbelo antes de las ' + dhEsc_(res.limite) + '</b> (el archivo empieza a esa hora; si pasa, vuelve a generarlo).</div>' +
+    (res.aviso ? '<div class="w">' + dhEsc_(res.aviso) + '</div>' : '') +
+    '<div class="s">Seller Center › Catálogo › Actualizar artículos › Actualizar con archivo › Precios.<br>Copia en Drive › ' + dhEsc_(WM_CARPETA) + '</div>'
+  ).setWidth(500).setHeight(res.aviso ? 300 : 250);
+  ui.showModalDialog(html, '📄 ' + res.titulo);
+}
+
+/** Arma y guarda el archivo. Devuelve {ok, titulo, n, url, nombre, limite, aviso} o {ok:false, texto}. Lo usan el menu y las pruebas. */
+function spMenuArmar_(tipo) {
+  var r = spArmar_(tipo);
+  if (!r.filas.length) {
+    logErr_(SP_ETAPA, 'No hay filas para el archivo de ' + tipo + ' (a mano). Saltadas: ' + r.saltadas.length, { saltadas: r.saltadas.slice(0, 20) }); flushLog_();
+    return { ok: false, texto: 'No hay filas para el archivo.' + (r.saltadas.length ? '\n\nSaltadas (' + r.saltadas.length + '):\n' + r.saltadas.slice(0, 15).join('\n') : '') };
+  }
+  var archivo = wmConstruirXlsx_(r.filas);
+  var limite = Utilities.formatDate(new Date(Date.now() + WM_MIN_ADELANTO * 60000), TZ, 'HH:mm');
+  var aviso = '';
+  try {
+    var ok = Number(props_().getProperty('PRECIOS_OK_MS') || 0);
+    if (tipo === 'precios' && ok && Date.now() - ok > 120 * 60000) aviso = 'Los precios del site son de hace ' + Math.round((Date.now() - ok) / 3600000) + ' h. Corre antes "💲 Actualizar precios y killers".';
+  } catch (eA) {}
+  if (r.saltadas.length) aviso += (aviso ? ' ' : '') + r.saltadas.length + ' SKU saltados por no tener precio (no van en el archivo).';
+  var iniUtc = spFmtUtc_(r.filas[0][9]);   // col-fija: la fila la armo spFila_ en este mismo archivo (J = inicio)
+  logOk_(SP_ETAPA, 'Archivo de ' + tipo + ' (a mano): ' + r.filas.length + ' SKUs, inicio ' + iniUtc + ' UTC, ' + archivo.getName() + (r.saltadas.length ? ', ' + r.saltadas.length + ' saltados' : ''), { saltadas: r.saltadas.slice(0, 20) });
+  flushLog_();
+  return { ok: true, titulo: tipo === 'precios' ? 'Archivo de precios para Walmart' : 'Archivo de killers para Walmart', n: r.filas.length,
+           url: archivo.getDownloadUrl(), nombre: archivo.getName(), limite: limite, aviso: aviso };
+}

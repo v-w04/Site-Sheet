@@ -263,6 +263,8 @@ var ORG_GUIA_MENU = [
   ['💲 Precios › 🏷 Cambio de precios (pasos 1 a 5)', '3 · ✖️ Aplicar factor de precio', 'Multiplica el precio de lo marcado (0.98 = 98%).', 'Paso 3', 'DIARIO'],
   ['💲 Precios › 🏷 Cambio de precios (pasos 1 a 5)', '4 · 📅 Aplicar fechas', 'Inicio = ahora + 7 min y el fin que digas, en lo marcado.', 'Paso 4, justo antes del archivo', 'DIARIO'],
   ['💲 Precios › 🏷 Cambio de precios (pasos 1 a 5)', '5 · 📄 GENERAR ARCHIVO WALMART', 'Genera el xlsx para Walmart en Drive (Archivos Walmart).', 'Paso 5', 'DIARIO'],
+  ['💲 Precios › ⬆️ Subir a Walmart (a mano)', '1 · 📄 Archivo de precios (descargar)', 'Arma el archivo de precios normales (hoja EXPORTAR) con inicio en 7 min, lo deja en Drive y te da el enlace para bajarlo y subirlo en Seller Center.', 'Antes de subir precios a mano', 'DIARIO'],
+  ['💲 Precios › ⬆️ Subir a Walmart (a mano)', '2 · 📄 Archivo de killers (descargar)', 'Arma el archivo de killers vigentes (hoja Killers activos) con inicio en 7 min, lo deja en Drive y te da el enlace.', 'Después de subir los precios', 'DIARIO'],
   ['📈 Ventas', '🗃️ Bajar histórico de ventas Walmart (site)', 'Baja las ventas Walmart del site sin duplicar; estatus y guía se actualizan. Sigue sola hasta terminar.', 'Para verlo ya', 'A VECES'],
   ['📈 Ventas', '📈 Bajar ventas 30 dias', 'Llena Ventas 30 dias (piezas por SKU). Se actualiza sola cada hora.', 'Forzarla ahora', 'A VECES'],
   ['📈 Ventas › 🧩 Combos', '1 · Armar / actualizar candidatos (misma categoría)', 'Arma Combos candidatos con productos distintos de una misma categoría que ya publicas, venden y tienen stock (reglas en Combos reglas). Tú escribes SI / NO en DECISION; lo decidido se conserva.', 'Cuando quieras ver combos nuevos', 'A VECES'],
