@@ -898,6 +898,7 @@ function wmConstruirXlsx_(filas) {
       price.getRange(10, 10, filas.length, 2).setNumberFormat('yyyy-mm-dd hh:mm:ss');
       price.getRange(10, 1, filas.length, 11).setValues(filas);
     }
+    wmFormatoPlantilla_(price, filas.length);   // 1-dic: que se vea como la plantilla original de Walmart (colores, celdas combinadas, anchos, filas ocultas)
 
     oculta.hideSheet();
     tmp.setActiveSheet(price);
@@ -911,6 +912,57 @@ function wmConstruirXlsx_(filas) {
 
   } finally {
     try { DriveApp.getFileById(idTmp).setTrashed(true); } catch (e) {}
+  }
+}
+
+/**
+ * Da a la hoja Price el mismo aspecto que la plantilla original de Walmart (la de Precio.xlsx hecho a mano): titulos con color,
+ * celdas combinadas, anchos, filas 1 y 5 ocultas (version y nombres internos), datos en Arial 10 con borde.
+ * Solo cambia el aspecto: no mueve ni cambia ningun dato.
+ */
+function wmFormatoPlantilla_(price, nFilas) {
+  var NARANJA = '#F5863D', DURAZNO = '#F9DDCC', GRIS_CLARO = '#F2F2F2', GRIS_MEDIO = '#D9D9D9', GRIS_TEXTO = '#808080', NEGRO = '#000000';
+  var ult = 9 + nFilas;
+  var todo = price.getRange(1, 1, ult, 11);
+  todo.setFontFamily('Calibri').setFontSize(11).setFontColor(NEGRO).setFontWeight('normal');
+
+  // anchos (px ~ 7 x caracteres del original): A 30, B y C 13, D 47.9, E 25.7, F 20, G 34, H 27, I 20, J 30, K 13
+  [215, 96, 96, 340, 185, 145, 243, 194, 145, 215, 96].forEach(function (px, i) { price.setColumnWidth(i + 1, px); });
+
+  // combinadas, como en la plantilla
+  ['D2:D4', 'E2:K2', 'G3:K3', 'G7:K7'].forEach(function (a) { price.getRange(a).merge(); });
+
+  // Titulo "SKU" y "Price & Promotion"
+  price.getRange('D2:D4').setBackground(GRIS_CLARO).setFontSize(13).setFontWeight('bold').setFontColor(GRIS_TEXTO).setHorizontalAlignment('center').setVerticalAlignment('middle');
+  price.getRange('E2:K2').setBackground(NARANJA).setFontSize(16).setFontColor('#FFFFFF').setVerticalAlignment('middle');
+  price.getRange('E3:K3').setBackground(DURAZNO).setFontSize(12).setHorizontalAlignment('center').setVerticalAlignment('middle');
+  price.getRange('G3:K3').setBorder(null, true, null, true, null, null, NARANJA, SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
+  price.getRange('D4:K4').setFontSize(12);
+  price.getRange('E4:K4').setFontWeight('bold').setHorizontalAlignment('center').setVerticalAlignment('middle');
+  price.getRange('D5:K5').setFontSize(12).setHorizontalAlignment('center');
+  price.getRange('D6:K6').setFontSize(12);
+  price.getRange('D7').setBackground(GRIS_MEDIO).setFontSize(12).setHorizontalAlignment('center').setVerticalAlignment('middle');
+  price.getRange('E7:K7').setBackground(DURAZNO).setFontSize(12).setHorizontalAlignment('center').setVerticalAlignment('middle');
+  price.getRange('G7:K7').setBorder(null, true, null, true, null, null, NARANJA, SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
+  price.getRange('D8').setBackground(GRIS_CLARO).setFontSize(13).setFontWeight('bold').setFontColor(GRIS_TEXTO).setHorizontalAlignment('center').setVerticalAlignment('middle');
+  price.getRange('E8:K8').setFontSize(12).setFontWeight('bold').setHorizontalAlignment('center').setVerticalAlignment('middle');
+  price.getRange('D9:K9').setFontSize(12);
+
+  // alturas y filas ocultas (1 = version de la plantilla, 5 = nombres internos de los campos)
+  price.setRowHeight(2, 67);
+  [4, 5, 6].forEach(function (f) { price.setRowHeight(f, 21); });
+  [8, 9].forEach(function (f) { price.setRowHeight(f, 22); });
+  price.hideRows(1);
+  price.hideRows(5);
+
+  // datos: SKU, precio y precio promocional en Arial 10 con borde (como los archivos hechos a mano)
+  if (nFilas > 0) {
+    [4, 6, 9].forEach(function (c) {
+      var r = price.getRange(10, c, nFilas, 1);
+      r.setFontFamily('Arial').setFontSize(10).setWrap(true)
+        .setBorder(true, true, true, true, true, true, '#CCCCCC', SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
+      if (c !== 4) r.setHorizontalAlignment('right');
+    });
   }
 }
 
