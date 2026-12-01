@@ -57,7 +57,8 @@ function onOpen() {
           .addItem('5 · 📄 GENERAR ARCHIVO WALMART', 'wmGenerarArchivo'))
         .addSubMenu(ui.createMenu('⬆️ Subir a Walmart (a mano)')
           .addItem('1 · 📄 Archivo de precios (descargar)', 'spMenuArchivoPrecios')
-          .addItem('2 · 📄 Archivo de killers (descargar)', 'spMenuArchivoKillers'))
+          .addItem('2 · 📄 Archivo de killers (descargar)', 'spMenuArchivoKillers')
+          .addItem('3 · ▶️ Probar el envío programado (precios, espera y killers)', 'spMenuProbarProgramado'))
     )
     .addSubMenu(
       ui.createMenu('📈 Ventas')

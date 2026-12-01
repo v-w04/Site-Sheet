@@ -163,6 +163,14 @@ function spPreparar_(p) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(60000)) return { ok: false, error: 'ocupado' };
   try {
+    if (p.slot && tipo === 'precios' && typeof SPG_PRECIOS_MAX_H !== 'undefined') {   // envio programado: nada de mandar precios viejos
+      var okMs = Number(props_().getProperty('PRECIOS_OK_MS') || 0);
+      if (okMs && Date.now() - okMs > SPG_PRECIOS_MAX_H * 3600000) {
+        logErr_(SP_ETAPA, 'Envio programado: los precios del site tienen mas de ' + SPG_PRECIOS_MAX_H + ' h (' + Math.round((Date.now() - okMs) / 3600000) + ' h). No se mando nada. Corre Actualizar precios y killers.'); flushLog_();
+        if (typeof spgResultado_ === 'function') spgResultado_(String(p.slot), 'precios', 'error', 'precios del site viejos');
+        return { ok: false, error: 'precios_viejos' };
+      }
+    }
     var r = spArmar_(tipo === 'prueba' ? 'killers' : tipo);
     if (tipo === 'prueba') r.filas = r.filas.slice(0, SP_PRUEBA_N);
     if (!r.filas.length) {
@@ -195,6 +203,7 @@ function spRecibirResultado_(p) {
   ult.estado = res; ult.detalle = detalle; ult.horaResultado = Date.now();
   try { props_().setProperty(SP_PROP_ULTIMA, JSON.stringify(ult)); } catch (e2) {}
   var que = (tipo === 'prueba' ? 'PRUEBA' : tipo) + (ult.n ? ' (' + ult.n + ' SKUs)' : '');
+  if (p.slot && typeof spgResultado_ === 'function') spgResultado_(String(p.slot), tipo, res, detalle);   // envio programado: anota como va (ver SubidaProgramada.gs)
   if (res === 'subido') {
     logOk_(SP_ETAPA, 'Subida a Walmart enviada: ' + que + '. ' + detalle, { job: p.job });
   } else if (res === 'incierto') {

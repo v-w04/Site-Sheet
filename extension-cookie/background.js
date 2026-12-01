@@ -114,8 +114,9 @@ async function tengoTurno() {
   const g = await chrome.storage.local.get(['url', 'clave', 'turnoUlt']);
   const url = g.url || URL_DEFECTO, yo = await instancia();
   let r = null;
-  if (g.clave && URL_OK.test(url)) { try { r = await llamarSheet(url, { accion: 'ext_turno', clave: g.clave, id: yo.id, nombre: yo.nombre }); } catch (e) { r = null; } }
+  if (g.clave && URL_OK.test(url)) { try { r = await llamarSheet(url, { accion: 'ext_turno', clave: g.clave, id: yo.id, nombre: yo.nombre, ver: chrome.runtime.getManifest().version }); } catch (e) { r = null; } }
   if (r && r.ok) {
+    if (r.lider && r.prog && r.prog.slot) { sbProgramado(r.prog); }   // 1-dic: envio de precios y killers de las 7:00 y 17:00 (lo entrega el Sheet una sola vez)
     turnoMem = { lider: !!r.lider, quien: String(r.quien || ''), t: Date.now() };
     await chrome.storage.local.set({ turnoUlt: turnoMem, estadoTurno: { ok: true, hora: Date.now(), texto: turnoMem.lider ? 'Esta computadora (' + yo.nombre + ') tiene el turno: trabaja' + (r.pcs > 1 ? ' · ' + r.pcs + ' computadoras con la extension' : '') : 'En espera: trabaja ' + (turnoMem.quien || 'otra computadora') + '. Si se apaga, esta toma el turno sola' } });
     return turnoMem.lider;
@@ -1617,13 +1618,14 @@ async function enSellerSubir(plantilla, b64, nombre) {
 }
 
 // Una subida: pide el archivo al Sheet, lo sube y cuenta el resultado. { ok, resultado, texto }
-async function sbPaso(tipo, url, clave) {
+async function sbPaso(tipo, url, clave, slot) {
   const que = tipo === 'precios' ? 'precios' : (tipo === 'killers' ? 'killers' : 'PRUEBA');
   await estadoSB(true, 'Armando el archivo de ' + que + ' en el Sheet...', true);
-  const p = await llamarSheet(url, { accion: 'sub_preparar', clave, tipo }, 170000);
+  const p = await llamarSheet(url, { accion: 'sub_preparar', clave, tipo, slot: slot || undefined }, 170000);
   if (!p || !p.ok) {
-    const txt = { no_autorizado: 'Clave incorrecta', sin_filas: 'No hay filas para subir (revisa el Log del Sheet)', ocupado: 'El Sheet esta ocupado: intenta en un minuto', no_json: 'Falta publicar Nueva version del Web App' }[p && p.error] || ('El Sheet no pudo armar el archivo' + (p && p.error ? ': ' + p.error : ''));
+    const txt = { no_autorizado: 'Clave incorrecta', sin_filas: 'No hay filas para subir (revisa el Log del Sheet)', ocupado: 'El Sheet esta ocupado: intenta en un minuto', no_json: 'Falta publicar Nueva version del Web App', precios_viejos: 'Los precios del site tienen horas sin actualizarse: corre Actualizar precios y killers en el Sheet' }[p && p.error] || ('El Sheet no pudo armar el archivo' + (p && p.error ? ': ' + p.error : ''));
     await estadoSB(false, txt);
+    if (slot && !(p && p.error === 'precios_viejos')) { try { await llamarSheetReint(url, { accion: 'sub_resultado', clave, job: '', tipo, resultado: 'error', detalle: txt, slot }); } catch (e7) {} }   // envio programado: que el Sheet avise
     return { ok: false, resultado: 'error', texto: txt };
   }
   await estadoSB(true, 'Subiendo ' + que + ' (' + p.n + ' SKUs, inicio ' + p.inicio_utc + ' UTC) en Seller Center...', true);
@@ -1647,7 +1649,7 @@ async function sbPaso(tipo, url, clave) {
   else if (r.estado === 'subido') { resultado = 'subido'; detalle = (r.nuevo || '').slice(0, 300); }
   else if (r.estado === 'error') { resultado = 'error'; detalle = (r.fallo || r.nuevo || '').slice(0, 300) + ' | pasos: ' + (r.pasos || []).join(' > '); }
   else { resultado = 'incierto'; detalle = 'Seller Center no confirmo. Pasos: ' + (r.pasos || []).join(' > ') + ' | cuadro: ' + (r.nuevo || '(sin texto nuevo)'); }
-  try { await llamarSheetReint(url, { accion: 'sub_resultado', clave, job: p.job, tipo, resultado, detalle }); } catch (e6) {}
+  try { await llamarSheetReint(url, { accion: 'sub_resultado', clave, job: p.job, tipo, resultado, detalle, slot: slot || undefined }); } catch (e6) {}
   const base = que + ': ' + p.n + ' SKUs, inicio ' + p.inicio_utc + ' UTC' + (p.nSaltadas ? ', ' + p.nSaltadas + ' saltados' : '');
   if (resultado === 'subido') { await estadoSB(true, 'Subido a Walmart: ' + base); return { ok: true, resultado, texto: base }; }
   const t = resultado === 'sin_sesion' ? 'Seller Center sin sesion: entra con tu codigo 2FA y vuelve a pulsar' : (resultado === 'incierto' ? 'Subida sin confirmar (' + base + '): revisa Actividad de carga en Seller Center' : 'No se subio ' + que + ': ' + detalle.slice(0, 140));
@@ -1655,7 +1657,8 @@ async function sbPaso(tipo, url, clave) {
   return { ok: false, resultado, texto: t };
 }
 
-async function sbCiclo(tipo) {
+async function sbCiclo(tipo, op) {
+  const slot = op && op.slot ? String(op.slot).slice(0, 40) : '';
   if (!/^(precios|killers|todo|prueba)$/.test(String(tipo))) return { ok: false, error: 'tipo' };
   if (sbOcupado && Date.now() - sbDesde > 14 * 60000) sbOcupado = false;
   if (sbOcupado) { await estadoSB(false, 'Ya hay una subida en curso: espera a que termine'); return { ok: false, error: 'ocupado' }; }
@@ -1667,10 +1670,11 @@ async function sbCiclo(tipo) {
     if (!url || !g.clave || !URL_OK.test(url)) { await estadoSB(false, 'Falta configurar URL y clave (Opciones)'); return { ok: false, error: 'sin_config' }; }
     for (let i = 0; i < 40 && (scOcupado || wmOcupado); i++) await esperar(3000);   // no se cruza con la lectura de Seller Center
     const primero = tipo === 'todo' ? 'precios' : tipo;
-    const r = await sbPaso(primero, url, g.clave);
+    const r = await sbPaso(primero, url, g.clave, slot);
     if (tipo === 'todo' && r.ok) {
-      const cuando = Date.now() + SB_ESPERA_ENTRE_MIN * 60000;
-      await chrome.storage.local.set({ sbPend: { tipo: 'killers', cuando } });
+      const espera = Math.max(SB_ESPERA_ENTRE_MIN, Math.min(30, Number(op && op.espera) || 0));   // el Sheet puede pedir mas espera; nunca menos de 5 min
+      const cuando = Date.now() + espera * 60000;
+      await chrome.storage.local.set({ sbPend: { tipo: 'killers', cuando, slot } });
       try { chrome.alarms.create('subida', { when: cuando }); } catch (e) {}
       await estadoSB(true, 'Precios enviados. Killers salen a las ' + new Date(cuando).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }) + ' (deja esta PC prendida)');
     }
@@ -1681,6 +1685,20 @@ async function sbCiclo(tipo) {
   } finally { clearInterval(vivo); sbOcupado = false; }
 }
 
+// 1-dic: envio programado (7:00 y 17:00). El Sheet lo entrega UNA vez a la computadora con el turno (respuesta de ext_turno, campo prog).
+// Hace lo mismo que "Subir ambos": precios, espera (minimo 5 min) y killers; cada paso avisa al Sheet con el slot. Si falla, el Sheet avisa.
+let sbProgSlot = '';
+async function sbProgramado(prog) {
+  try {
+    const slot = String(prog && prog.slot || '').slice(0, 40);
+    if (!slot || sbProgSlot === slot) return;
+    sbProgSlot = slot;
+    await chrome.storage.local.set({ sbProgUlt: { slot, hora: Date.now(), prueba: !!prog.prueba } });
+    await estadoSB(true, (prog.prueba ? 'PRUEBA del envio programado: ' : 'Envio programado: ') + 'empezando con los precios...', true);
+    await sbCiclo('todo', { slot, espera: Number(prog.espera_min) || 0 });
+  } catch (e) { sbProgSlot = ''; }
+}
+
 // El segundo paso de "Todo" (killers) queda guardado: si el servicio se duerme o Chrome se reinicia, se retoma aqui.
 async function sbPendiente() {
   try {
@@ -1688,8 +1706,12 @@ async function sbPendiente() {
     const p = g.sbPend; if (!p) return;
     if (Date.now() < p.cuando - 20000) { try { chrome.alarms.create('subida', { when: p.cuando }); } catch (e) {} return; }
     await chrome.storage.local.remove(['sbPend']);
-    if (Date.now() - p.cuando > 30 * 60000) { await estadoSB(false, 'Los killers NO se subieron (la PC estuvo apagada): pulsa Killers'); return; }
-    await sbCiclo(p.tipo);
+    if (Date.now() - p.cuando > 30 * 60000) {
+      await estadoSB(false, 'Los killers NO se subieron (la PC estuvo apagada): pulsa Killers');
+      if (p.slot) { try { const g2 = await chrome.storage.local.get(['url', 'clave']); await llamarSheetReint(g2.url || URL_DEFECTO, { accion: 'sub_resultado', clave: g2.clave, job: '', tipo: 'killers', resultado: 'error', detalle: 'la PC estuvo apagada', slot: p.slot }); } catch (e8) {} }
+      return;
+    }
+    await sbCiclo(p.tipo, p.slot ? { slot: p.slot } : undefined);
   } catch (e) {}
 }
 chrome.alarms.onAlarm.addListener(a => { if (a.name === 'subida') sbPendiente(); });

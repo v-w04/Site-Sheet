@@ -6,7 +6,7 @@ const t = (c, m) => { if (c) ok++; else { mal++; console.log('FALLA ' + m); } };
 const sp = fs.readFileSync(path.join(raiz, 'apps-script', 'SubidaPrecios.gs'), 'utf8');
 const setup = fs.readFileSync(path.join(raiz, 'apps-script', 'Setup.gs'), 'utf8');
 const bot = fs.readFileSync(path.join(raiz, 'apps-script', 'Bot.gs'), 'utf8');
-t(/addSubMenu\(ui\.createMenu\('⬆️ Subir a Walmart \(a mano\)'\)\s*\.addItem\('1 · 📄 Archivo de precios \(descargar\)', 'spMenuArchivoPrecios'\)\s*\.addItem\('2 · 📄 Archivo de killers \(descargar\)', 'spMenuArchivoKillers'\)\)/.test(setup), 'el menu Precios trae el submenu con los dos archivos');
+t(/addSubMenu\(ui\.createMenu\('⬆️ Subir a Walmart \(a mano\)'\)\s*\.addItem\('1 · 📄 Archivo de precios \(descargar\)', 'spMenuArchivoPrecios'\)\s*\.addItem\('2 · 📄 Archivo de killers \(descargar\)', 'spMenuArchivoKillers'\)\s*\.addItem\('3 · ▶️ Probar el envío programado \(precios, espera y killers\)', 'spMenuProbarProgramado'\)\)/.test(setup), 'el menu Precios trae el submenu con los dos archivos y la prueba del envio programado');
 t(/"fn": "spMenuArchivoPrecios", "modo": "sheet"/.test(bot) && /"fn": "spMenuArchivoKillers", "modo": "sheet"/.test(bot), 'Bot: las dos opciones (abren ventana, modo sheet)');
 t(/function spMenuArchivoPrecios\(\) \{ spMenuArchivo_\('precios'\); \}/.test(sp) && /function spMenuArchivoKillers\(\) \{ spMenuArchivo_\('killers'\); \}/.test(sp), 'las dos funciones del menu existen');
 const m = sp.match(/function spMenuArmar_\(tipo\) \{[\s\S]*?\n\}\n/);

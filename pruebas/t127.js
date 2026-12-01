@@ -110,7 +110,7 @@ const ordenOk = lines => ({ data: { get_orders_getAllOrders: { orderInfo: { purc
   t(/lista\.grandesPendientes[\s\S]{0,1800}func: enGuiasGrandes[\s\S]{0,1800}accion: 'guias_grandes_vistas'/.test(bg), 'gaCiclo lee grandesPendientes, corre enGuiasGrandes y reporta guias_grandes_vistas');
   t(/pv\.n === x\.guias && pv\.cub === x\.cubiertas\) \? pv\.desde : ahoraG/.test(bg) && /estable: ahoraG - desde >= GG_ESTABLE_MIN \* 60000/.test(bg), 'estable = mismas guias y piezas durante GG_ESTABLE_MIN minutos');
   const mn = JSON.parse(src('extension-cookie/manifest.json'));
-  t(mn.version === '1.11.17', 'version 1.11.17');
+  t(mn.version === '1.11.18', 'version 1.11.18');
   t(mn.content_scripts.some(c => c.matches.includes('https://em-rastreo-pruebas.pages.dev/*') && c.js.includes('rastreo-espejo.js') && c.run_at === 'document_start'), 'manifest: content script del puente de Rastreo');
   t(mn.host_permissions.includes('https://electronicsmexico.site/*'), 'manifest: permiso del site');
   const esp = src('extension-cookie/rastreo-espejo.js');

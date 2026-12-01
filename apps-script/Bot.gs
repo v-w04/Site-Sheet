@@ -58,6 +58,7 @@ var BOT_MENU = [
   {"sec": "💲 Precios › 🏷 Cambio de precios (pasos 1 a 5)", "etiqueta": "5 · 📄 GENERAR ARCHIVO WALMART", "fn": "wmGenerarArchivo", "modo": "sheet", "motivo": "Necesita tu selección o una ventana con opciones dentro de la hoja."},
   {"sec": "💲 Precios › ⬆️ Subir a Walmart (a mano)", "etiqueta": "1 · 📄 Archivo de precios (descargar)", "fn": "spMenuArchivoPrecios", "modo": "sheet", "motivo": "Abre una ventana con el enlace de descarga dentro de la hoja."},
   {"sec": "💲 Precios › ⬆️ Subir a Walmart (a mano)", "etiqueta": "2 · 📄 Archivo de killers (descargar)", "fn": "spMenuArchivoKillers", "modo": "sheet", "motivo": "Abre una ventana con el enlace de descarga dentro de la hoja."},
+  {"sec": "💲 Precios › ⬆️ Subir a Walmart (a mano)", "etiqueta": "3 · ▶️ Probar el envío programado (precios, espera y killers)", "fn": "spMenuProbarProgramado", "modo": "sheet", "motivo": "Pide una confirmación en la hoja: manda de verdad a Walmart."},
   {"sec": "📈 Ventas", "etiqueta": "🗃️ Bajar histórico de ventas Walmart (site)", "fn": "ventasHistoricoBajar", "modo": "ok", "motivo": ""},
   {"sec": "📈 Ventas", "etiqueta": "📈 Bajar ventas 30 dias", "fn": "ventas30Bajar", "modo": "ok", "motivo": ""},
   {"sec": "📈 Ventas › 💰 Venta total y killers (resumen del mes)", "etiqueta": "💰 Actualizar ventas con killer", "fn": "ventasKillersActualizar", "modo": "ok", "motivo": ""},
