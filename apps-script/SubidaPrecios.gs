@@ -203,6 +203,7 @@ function spRecibirResultado_(p) {
   ult.estado = res; ult.detalle = detalle; ult.horaResultado = Date.now();
   try { props_().setProperty(SP_PROP_ULTIMA, JSON.stringify(ult)); } catch (e2) {}
   var que = (tipo === 'prueba' ? 'PRUEBA' : tipo) + (ult.n ? ' (' + ult.n + ' SKUs)' : '');
+  if (typeof spgHist_ === 'function') spgHist_(p.slot || 'manual', tipo, res, ult.n);   // historial para el Reporte (horario, prueba o a mano)
   if (p.slot && typeof spgResultado_ === 'function') spgResultado_(String(p.slot), tipo, res, detalle);   // envio programado: anota como va (ver SubidaProgramada.gs)
   if (res === 'subido') {
     logOk_(SP_ETAPA, 'Subida a Walmart enviada: ' + que + '. ' + detalle, { job: p.job });

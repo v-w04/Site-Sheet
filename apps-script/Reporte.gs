@@ -16,7 +16,7 @@
 var RP_HOJA = 'Reporte', RP_ETAPA = 'REPORTE';
 var RP_ENC = ['AREA', 'PREGUNTA', 'RESPUESTA', 'ESTADO', 'ACCION', 'LLENA', 'ACTUALIZADO'];
 // Orden del reporte (el mismo en la hoja y en el chat): primero lo bien ✅, luego los avisos ⚠️, al final lo rojo ❌; dentro de cada grupo, por area en este orden
-var RP_AREAS = ['ACCION', 'CONEXIONES', 'SOBREVENTA', 'CASOS', 'BUZON', 'CANCELACIONES', 'PEDIDOS EN RIESGO', 'KILLERS', 'PRECIOS ERRONEOS', 'RECOLECCION', 'RASTREO', 'VENTAS'];
+var RP_AREAS = ['ACCION', 'CONEXIONES', 'SUBIDA A WALMART', 'SOBREVENTA', 'CASOS', 'BUZON', 'CANCELACIONES', 'PEDIDOS EN RIESGO', 'KILLERS', 'PRECIOS ERRONEOS', 'RECOLECCION', 'RASTREO', 'VENTAS'];
 
 /* ---------- piezas puras (se prueban sin Sheet) ---------- */
 
@@ -62,6 +62,28 @@ function rpSubidaAuto_(s, ahora) {
   if (min > 180) return { resp: quien + ' sin dar vuelta hace ' + rpHace_(s.vuelta, ahora) + ' · ' + ult, estado: '❌', accion: 'Revisar FORCEV: prendida, con la sesión de Windows iniciada y sin suspender' };
   if (min > 30) return { resp: quien + ' sin dar vuelta hace ' + rpHace_(s.vuelta, ahora) + ' (debe ser cada 15 min) · ' + ult, estado: '⚠️', accion: 'Revisar FORCEV: prendida, con la sesión de Windows iniciada y sin suspender' };
   return { resp: quien + ' viva: última vuelta hace ' + rpHace_(s.vuelta, ahora) + ' · ' + ult, estado: '✅', accion: '' };
+}
+
+/** Pura. Subida de precios y killers a Walmart (2-dic): hist = SPG_HIST ([{slot,tipo,res,hora}]), ahora (ms), horas = SPG_HORAS. {resp, estado, accion}.
+ *  ✅ el horario vigente (7:00 / 17:00) ya tiene precios Y killers subidos (cuenta tambien una prueba o una subida a mano hecha despues de esa hora)
+ *  ⚠️ el horario vigente va en curso (menos de 40 min) · ❌ el horario vigente no salio completo despues de 40 min · ✅ antes del primer horario del dia. */
+function rpSubidaWalmart_(hist, ahora, horas) {
+  hist = (hist || []).filter(function (x) { return x && x.hora; });
+  var hh = function (ms) { var d = new Date(ms); return (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes(); };
+  var nombre = function (sl) { return /^prueba/.test(sl) ? 'prueba' : sl === 'manual' ? 'a mano' : ('de las ' + spgTextoSlot_(sl)); };
+  var lineas = hist.slice(-4).reverse().map(function (x) { return nombre(String(x.slot)) + ' ' + x.tipo + (x.res === 'subido' ? ' ✅' : ' ❌ ' + x.res) + ' ' + hh(x.hora); });
+  var ult = lineas.length ? ' · Últimas: ' + lineas.join(' · ') : ' · Sin subidas registradas todavía';
+  var vig = spgSlotVigente_(new Date(ahora), horas, 8 * 60);
+  if (!vig) return { resp: 'Aún no toca el primer envío del día (' + spgTextoSlot_('x ' + (horas[0] < 10 ? '0' : '') + horas[0]) + ')' + ult, estado: '✅', accion: '' };
+  var desde = vig.inicio.getTime();
+  var despues = hist.filter(function (x) { return Number(x.hora) >= desde && x.res === 'subido'; });
+  var precios = despues.filter(function (x) { return x.tipo === 'precios'; }).length, killers = despues.filter(function (x) { return x.tipo === 'killers'; }).length;
+  var tx = spgTextoSlot_(vig.slot);
+  if (precios && killers) return { resp: 'Envío de las ' + tx + ': precios ✅ y killers ✅' + ult, estado: '✅', accion: '' };
+  var min = (ahora - desde) / 60000;
+  var falta = !precios ? 'precios y killers' : 'killers';
+  if (min < 40) return { resp: 'Envío de las ' + tx + ' en curso: faltan ' + falta + ' (hace ' + Math.round(min) + ' min)' + ult, estado: '⚠️', accion: '' };
+  return { resp: 'Envío de las ' + tx + ' NO salió completo: faltan ' + falta + ult, estado: '❌', accion: 'Abrir la extensión en la PC y pulsar Subir ambos (o en el Sheet: Precios › Subir a Walmart (a mano) › 3 · Probar el envío programado)' };
 }
 
 /** Pura. El actualizador de la extension en las PCs servidor (26-nov): mapa = propiedad AUTO_LATIDO_EXT_V1 ({PC: {pc, vuelta, evento, detalle, desde, subido}}) o null.
@@ -118,6 +140,10 @@ function rpCalcular_(D, ctx) {
   add('CONEXIONES', '¿Qué computadora está trabajando?', cpu.resp, cpu.estado, cpu.accion);
   var sub = rpSubidaAuto_(D.autoLatido, ctx.ahora);
   add('CONEXIONES', '¿La subida automática de FORCEV está viva?', sub.resp, sub.estado, sub.accion);
+  try {
+    var sw = rpSubidaWalmart_(D.subidasWalmart, ctx.ahora, typeof SPG_HORAS !== 'undefined' ? SPG_HORAS : [7, 17]);
+    add('SUBIDA A WALMART', '¿Se subieron los precios y los killers a Walmart (7:00 y 17:00)?', sw.resp, sw.estado, sw.accion);
+  } catch (eSw) {}   // si falta SubidaProgramada.gs, el reporte sigue sin esta fila
   var act = rpActualizadores_(D.autoAct, ctx.ahora);
   add('CONEXIONES', '¿La Dell se está actualizando sola?', act.resp, act.estado, act.accion);
   var pr = rpSalud_(D, 'PRECIOS'), ex = rpSalud_(D, 'EXTENSION'), est = rpPeor_(pr.estado, ex.estado);
@@ -469,11 +495,12 @@ function rpDatos_() {
   var turno = null, autoLatido = null, autoAct = null;
   try { autoLatido = JSON.parse(props_().getProperty('AUTO_LATIDO_V1') || 'null'); } catch (e) {}
   try { autoAct = JSON.parse(props_().getProperty('AUTO_LATIDO_EXT_V1') || 'null'); } catch (e) {}
+  var subidasWalmart = []; try { subidasWalmart = JSON.parse(props_().getProperty('SPG_HIST') || '[]') || []; } catch (e) {}
   try { turno = extOrdenResp_(props_(), Date.now()); } catch (e) {}
   return {
     salud: rpObjetos_('Salud'), sobWfs: rpObjetos_('Sobreventa WFS'), sobPick: rpObjetos_('Sobreventa Pick'), casos: rpObjetos_(CAW_HOJA), decidir: rpObjetos_('Casos Decidir'), canc: rpObjetos_('Cancelaciones'),
     killers: rpObjetos_('Killers'), killersBajo: rpObjetos_('Killers bajo minimo'), recol: rpObjetos_('Recoleccion Historial'), paq: rpObjetos_('PAQUETERIA'), seller: rpObjetos_('Seller Center'),
-    resMes: rpObjetos_('Resumen venta y killers'), resCva: rpObjetos_('Resumen venta CVA'), riesgo: rpObjetos_(PRI_HOJA), combos: rpObjetos_('Combos candidatos'), buzon: buzon, turno: turno, autoLatido: autoLatido, autoAct: autoAct
+    resMes: rpObjetos_('Resumen venta y killers'), resCva: rpObjetos_('Resumen venta CVA'), riesgo: rpObjetos_(PRI_HOJA), combos: rpObjetos_('Combos candidatos'), buzon: buzon, turno: turno, autoLatido: autoLatido, autoAct: autoAct, subidasWalmart: subidasWalmart
   };
 }
 

@@ -87,6 +87,16 @@ function spgPedido_(id, nombre, ver) {
   } catch (e) { return null; }
 }
 
+var SPG_PROP_HIST = 'SPG_HIST';   // ultimas subidas a Walmart: [{ slot, tipo, res, hora }]  (slot: 'AAAA-MM-DD HH' | 'prueba-...' | 'manual')
+/** Anota en el historial (para el Reporte) cada resultado de subida, sea del horario, de la prueba o a mano. Nunca truena. */
+function spgHist_(slot, tipo, res, n) {
+  try {
+    var h = []; try { h = JSON.parse(props_().getProperty(SPG_PROP_HIST) || '[]') || []; } catch (e0) { h = []; }
+    h.push({ slot: String(slot || 'manual').slice(0, 40), tipo: String(tipo || '').slice(0, 10), res: String(res || '').slice(0, 12), hora: Date.now(), n: Number(n) || 0 });
+    props_().setProperty(SPG_PROP_HIST, JSON.stringify(h.slice(-16)));
+  } catch (e) {}
+}
+
 /** Lo llama spRecibirResultado_ cuando la extension manda el slot. tipo: precios | killers. */
 function spgResultado_(slot, tipo, res, detalle) {
   try {
