@@ -1575,11 +1575,15 @@ async function enSellerSubir(plantilla, b64, nombre) {
   const btn = await espera(() => [...document.querySelectorAll('button')].find(b => /^Actualizar art[ií]culos$/i.test(txt(b))), 30000);
   if (!btn) return { sesion: true, estado: 'error', fallo: 'no encontre el boton "Actualizar articulos" (cambio la pagina?)', pasos };
   pasos.push('boton Actualizar articulos');
-  clic(btn);
-  let item = await espera(() => [...document.querySelectorAll('div,li,a,button,span')].filter(e => e.children.length === 0 || e.children.length === 1).find(e => /^Actualizar con archivo$/i.test(txt(e))), 6000);
-  if (!item) { try { btn.click(); } catch (e) {} item = await espera(() => [...document.querySelectorAll('div,li,a,button,span')].find(e => /^Actualizar con archivo$/i.test(txt(e))), 6000); }
+  // 2-dic: Walmart muestra la opcion como una FILA debajo del boton (y el boton trae el mismo texto adentro). Antes se hacia clic en el primer elemento con ese texto = el propio boton,
+  // y el menu nunca elegia "Actualizar con archivo". Ahora se busca la opcion VISIBLE que queda DEBAJO del boton y se le da click() (asi lo toma el menu de Walmart).
+  const opcionDebajo = () => { const br = btn.getBoundingClientRect(); return [...document.querySelectorAll('tr,[role=row],[role=menuitem],li,td,div,a,button,span')].find(e => { if (!/^Actualizar con archivo$/i.test(txt(e))) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.top >= br.bottom - 2; }); };
+  try { btn.click(); } catch (e) {}
+  let item = await espera(opcionDebajo, 6000);
+  if (!item) { clic(btn); item = await espera(opcionDebajo, 6000); }
   if (!item) return { sesion: true, estado: 'error', fallo: 'no salio el menu "Actualizar con archivo"', pasos };
-  clic(item); pasos.push('menu Actualizar con archivo');
+  try { item.click(); } catch (e) { clic(item); }
+  pasos.push('menu Actualizar con archivo');
   // 2) plantilla
   const sel = await espera(() => [...document.querySelectorAll('select')].find(s => [...s.options].some(o => o.value === plantilla)), 15000);
   if (!sel) return { sesion: true, estado: 'error', fallo: 'no salio la lista de plantillas', pasos };

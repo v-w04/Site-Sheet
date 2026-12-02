@@ -10,5 +10,5 @@ t(/FALLOCOPIA/.test(bat) && /la carpeta de la version/i.test(bat) === false, 'la
 const zip = fs.readFileSync(path.join(raiz, 'docs', 'ext', 'paquete.zip'));
 t(fs.readFileSync(path.join(raiz, 'docs', 'ext', '5-DELL.bat'), 'utf8') === bat, 'docs/ext/5-DELL.bat es el mismo que el de la raiz (lo baja la DELL)');
 const man = JSON.parse(fs.readFileSync(path.join(raiz, 'extension-cookie', 'manifest.json'), 'utf8')).version;
-t(zip.length > 1000 && man === '1.11.18', 'paquete.zip presente y manifest ' + man);
+t(zip.length > 1000 && man === '1.12.0', 'paquete.zip presente y manifest ' + man);
 console.log('t139: ' + ok + ' ok' + (mal ? ', ' + mal + ' FALLAN' : '')); process.exit(mal ? 1 : 0);
