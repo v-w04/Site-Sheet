@@ -4,7 +4,7 @@ const dir = path.join(__dirname, '..', 'extension-cookie');
 let ok = 0, bad = 0; const t = (c, m) => { c ? ok++ : (bad++, console.log('FALLA', m)); };
 const rd = f => fs.readFileSync(path.join(dir, f), 'utf8');
 const man = JSON.parse(rd('manifest.json')), pop = rd('popup.html'), pjs = rd('popup.js'), com = rd('estado-comun.js');
-t(man.version === '1.12.0', 'manifest 1.12.0');
+t(man.version === '1.12.1', 'manifest 1.12.1');
 t(man.permissions.includes('tabs'), 'permiso tabs (abrir el Sheet) sigue');
 // ya no hay ventana nueva
 t(!fs.existsSync(path.join(dir, 'detalle.html')) && !fs.existsSync(path.join(dir, 'detalle.js')), 'ya no existen detalle.html ni detalle.js');

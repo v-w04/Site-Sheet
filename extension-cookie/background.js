@@ -1621,6 +1621,27 @@ async function enSellerSubir(plantilla, b64, nombre) {
   return { sesion: true, estado: veredicto || 'incierto', pasos, nuevo: n.slice(0, 700) };
 }
 
+// Corre DENTRO de la pestana de Seller Center: busca el archivo por nombre en "Actividad de carga" (Walmart lo lista en cuanto lo recibe).
+async function enSellerVerificar(nombre) {
+  const esperar = ms => new Promise(r => setTimeout(r, ms));
+  const t0 = Date.now(); let ult = 0;
+  while (Date.now() - t0 < 100000) {
+    const cuerpo = String(document.body ? document.body.innerText : '');
+    const i = cuerpo.indexOf(nombre);
+    if (i >= 0) {
+      const fila = cuerpo.slice(Math.max(0, i - 40), i + 400).split('\n').map(s => s.trim()).filter(Boolean).join(' | ');
+      return { visto: true, fila: fila.slice(0, 300) };
+    }
+    if (Date.now() - ult > 12000) {
+      ult = Date.now();
+      const b = [...document.querySelectorAll('button')].find(x => /^Actualizar$/i.test(String(x.innerText || '').trim()));
+      if (b) { try { b.click(); } catch (e) {} }
+    }
+    await esperar(1500);
+  }
+  return { visto: false };
+}
+
 // Una subida: pide el archivo al Sheet, lo sube y cuenta el resultado. { ok, resultado, texto }
 async function sbPaso(tipo, url, clave, slot) {
   const que = tipo === 'precios' ? 'precios' : (tipo === 'killers' ? 'killers' : 'PRUEBA');
@@ -1640,6 +1661,14 @@ async function sbPaso(tipo, url, clave, slot) {
     await esperarCarga(pest.tabId, 40000);
     const res = await conTope(chrome.scripting.executeScript({ target: { tabId: pest.tabId }, world: 'MAIN', func: enSellerSubir, args: [SB_PLANTILLA, p.base64, p.nombre] }), 220000);
     r = res && res[0] ? res[0].result : null;
+    // 2-dic: Walmart no siempre muestra un mensaje de exito en el cuadro. Si se dio Enviar y no hubo error, se confirma mirando Actividad de carga por el nombre del archivo.
+    if (r && r.sesion && r.estado === 'incierto' && (r.pasos || []).some(x => /^clic /.test(x))) {
+      await chrome.tabs.update(pest.tabId, { url: SC_URL + 'catalog/activity-feed?feedsFor=uploads' });
+      await esperarCarga(pest.tabId, 40000);
+      const v = await conTope(chrome.scripting.executeScript({ target: { tabId: pest.tabId }, world: 'MAIN', func: enSellerVerificar, args: [p.nombre] }), 130000);
+      const vr = v && v[0] ? v[0].result : null;
+      if (vr && vr.visto) { r.estado = 'subido'; r.nuevo = 'Walmart ya lista el archivo en Actividad de carga: ' + vr.fila; }
+    }
   } catch (e) { r = { fallo: String(e && e.message ? e.message : e) }; }
   finally {
     if (pest && pest.propia) {
