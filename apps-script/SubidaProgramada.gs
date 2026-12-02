@@ -116,6 +116,8 @@ function spgVigilar_() {
     var pasaron = ahora.getTime() - vig.inicio.getTime();
     if (pasaron < SPG_AVISO_MIN * 60000) return;
     var clave = 'spg-' + vig.slot, hora = spgTextoSlot_(vig.slot), txt = '';
+    // 2-dic: una subida hecha DESPUES de las 7:00 (prueba del menu, o la del turno con otro slot) ya cubre el horario: no avisar "nadie lo tomo" ni dejar la alerta vieja puesta.
+    if (e && e.slot !== vig.slot && Number(e.hora) >= vig.inicio.getTime()) { try { extAlertaFijaQuitar_(clave); } catch (e9) {} return; }
     if (!e || e.slot !== vig.slot) { txt = 'El envio de precios de las ' + hora + ' NO salio: ninguna computadora lo tomo (revisa que la del turno este prendida con Chrome). Pulsa Subir ambos en la extension.'; }
     else if (e.estado === 'entregado' && ahora.getTime() - Number(e.hora) > SPG_AVISO_MIN * 60000 && Number(e.intentos) >= 2) { txt = 'El envio de las ' + hora + ' se entrego a ' + e.pc + ' pero no termino. Revisa Seller Center y pulsa Subir ambos si falta.'; }
     else if (e.estado === 'precios' && ahora.getTime() - Number(e.hora) > (SPG_ESPERA_MIN + 20) * 60000) { txt = 'Los precios de las ' + hora + ' salieron pero los KILLERS no. Pulsa Subir killers en la extension.'; }
