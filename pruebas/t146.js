@@ -5,7 +5,7 @@ const dir = path.join(__dirname, '..', 'extension-cookie');
 const ga = fs.readFileSync(path.join(dir, 'autoguias.js'), 'utf8'), bg = fs.readFileSync(path.join(dir, 'background.js'), 'utf8');
 const iParc = ga.indexOf('Falta SOLO una parte'), iSin = ga.indexOf("salta('sin medidas', po)");
 t(iParc > 0 && iSin > iParc, 'el relleno parcial va ANTES de retener por "sin medidas"');
-const iFin = ga.indexOf('      if (dims.length < 4 || dims.some', iParc), bloque = ga.slice(ga.indexOf('\n', iParc) + 1, iFin);
+const iFin = ga.indexOf('      // Apilar (3-dic', iParc), bloque = ga.slice(ga.indexOf('\n', iParc) + 1, iFin);
 t(/dims\.some\(d => !\(parseInt\(d\.value, 10\) > 0\)\) && dims\.some\(d => parseInt\(d\.value, 10\) > 0\)/.test(bloque), 'solo cuando falta una parte y ya hay otra (no pisa el caso de 4 vacias)');
 t(/!\(parseInt\(d\.value, 10\) > 0\) && v > 0/.test(bloque), 'solo llena las casillas vacias: lo que trae la pagina o se tecleo manda');
 t(/parcial: true/.test(bloque), 'lo reporta como rellenada parcial');

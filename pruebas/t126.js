@@ -36,7 +36,7 @@ ctx.F = [
 const tl = R('ggTopesLeer_(F)');
 t(tl.length === 2 && tl[0].buscar === 'PBSTAGE320' && tl[0].max === 2 && tl[1].buscar === 'PARTYBOX' && tl[1].max === 3, 'ggTopesLeer_: solo activos y legibles, en mayusculas: ' + JSON.stringify(tl));
 t(R('ggTopesLeer_([])').length === 0 && R('ggTopesLeer_(null)').length === 0, 'sin filas: lista vacia');
-t(Array.isArray(R('ggTopes_()')) && R('ggTopes_()').length === 0, 'ggTopes_ sin hoja o con error: lista vacia (queda el calculo general)');
+t(Array.isArray(R('ggTopes_()')) && R('ggTopes_()').length === R('GG_APILABLES_BASE.length'), 'ggTopes_ sin hoja o con error: solo la base apilable (3-dic); sin ella queda el calculo general');
 const sem = R('GG_TOPES_SEMILLA');
 const skus = ['JBL-PBSTAGE320AM-NEG-8756', 'JBL-PBSTAGE320SWAM-BLA-6918-MSI', 'JBL-PARTYBOX320MASBATTERY400-NEG-1691', 'JBL-PARTYBOX710AM-NEG-3165', 'JBL-PARTYBOX720AM-NEG-4289-OB', 'JBL-PARTYBOXGOBAM-NEG-2596', 'JBL-PARTYBOXOTG2BAM-NEG-4692', 'JBL-JBLPARTYBOXULTAM-NEG', 'JBL-PBCLUB120AM-NEG-9517', 'JBL-PBCLUB120SWAM-BLA-7052', 'JBL-CLUB120CONBATERIA200-NEG-7955', 'JBL-JBLPBENCORE2PL2MAM-NEG-7105', 'JBL-JBLPBENCOREESSAM-NEG-8856', 'JBL-PBENCORE22MICAM-NEG-1158', 'JBL-PBENCORE2MICAM-NEG-8771', 'JBL-PBENCOREESS2AM-NEG-1059', 'HIS-58QD50R-NEG-6411', 'HIS-58R6E3-NEG-6819', 'QUA-Q58N24-NEG-7491-CVA'];
 const noSkus = ['JBL-BATTERY200AM-NEG-2453', 'JBL-BATTERY400AM-NEG-2354-MSI', 'JBL-PBWIRELESSMICAM-NEG-9975', 'JBL-SB580BLKAM-NEG-9203', 'JBL-CHARGE6REDAM-ROJ-7458', 'QUA-NVME128Z-NEG-5823-CVA'];
@@ -44,7 +44,7 @@ const sT = sem.map(r => ({ buscar: String(r[0]).toUpperCase(), max: r[1] }));
 t(skus.every(s => f.topeDe(s, sT) >= 1), 'la semilla atrapa los 19 SKU de PartyBox y pantallas de 58 del Sheet: ' + skus.filter(s => !(f.topeDe(s, sT) >= 1)).join(','));
 t(noSkus.every(s => f.topeDe(s, sT) === 0), 'la semilla NO toca baterias, microfono, SB580, Charge ni SSD: ' + noSkus.filter(s => f.topeDe(s, sT) !== 0).join(','));
 t(f.topeDe('JBL-PBSTAGE320AM-NEG-8756', sT) === 2, 'Stage 320 queda en 2');
-t(R('GG_TOPES_ENC.join("|")') === 'BUSCAR EN SKU|PIEZAS MAX POR GUIA|ACTIVO|NOTA' && sem.every(r => r.length === R('GG_TOPES_ENC.length')), 'encabezados y filas de la semilla cuadran');
+t(R('GG_TOPES_ENC.join("|")') === 'BUSCAR EN SKU|PIEZAS MAX POR GUIA|ACTIVO|NOTA|APILAR|LARGO CM|ANCHO CM|ALTO CM|PESO KG' && sem.every(r => r.length === R('GG_TOPES_ENC.length')), 'encabezados y filas de la semilla cuadran');
 t(/\['Topes por producto',\s+'WALMART'/.test(src('apps-script/Organizar.gs')) && /'Reglas de envio', 'Topes por producto'\]/.test(src('apps-script/Organizar.gs')), 'registrada en el indice y como hoja que ella llena');
 t(/topesProducto: ggTopes_\(\)/.test(src('apps-script/GuiasAuto.gs')), 'guias_lista manda topesProducto');
 console.log(bad ? 'FALLAN ' + bad : 't126 ok ' + ok); process.exit(bad ? 1 : 0);

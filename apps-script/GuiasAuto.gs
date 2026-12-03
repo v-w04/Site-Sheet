@@ -255,6 +255,8 @@ function gaRecibirReporte_(p) {
   // Pedidos con MUCHAS PIEZAS que la extension no compro: van a la hoja Guias grandes (ella genera sus guias en Seller Center)
   try { if (Array.isArray(c.grandes) && c.grandes.length) ggRecibir_(c.grandes); else ggSincronizar_(); }
   catch (eGg2) { try { logWarn_(GA_ETAPA, 'No pude anotar los pedidos con muchas piezas: ' + String(eGg2.message || eGg2).split('\n')[0]); } catch (eGg3) {} }
+  // 3-dic: un pedido que estaba en Guias grandes y ahora la extension SI compro (guia apilada o tope) se cierra solo
+  try { if (limpio.modo === 'real' && limpio.comprados.length && typeof ggCerrarComprados_ === 'function') ggCerrarComprados_(limpio.comprados); } catch (eCc) {}
   // Guias que acaban de comprarse: si el pedido ya tenia cancelacion fue DESPUES de cancelar (normal); si no, se recuerda por si su cancelacion llega despues (CancelacionesGuia.gs)
   try { if (limpio.modo === 'real' && limpio.comprados.length && typeof cgRegistrarCompras_ === 'function') { cgRegistrarCompras_(limpio.comprados); canQueHacerSync_(); } } catch (eCg) { try { logWarn_(GA_ETAPA, 'No pude anotar las guias compradas: ' + String(eCg.message || eCg).split('\n')[0]); } catch (eL) {} }
   try { if (limpio.modo === 'real' && limpio.comprados.length) gaSumarHoy_(limpio.comprados); } catch (eH) {}

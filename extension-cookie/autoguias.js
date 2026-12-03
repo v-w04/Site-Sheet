@@ -39,6 +39,10 @@ async function gaEnPagina(lista, opts) {
     const topes = Array.isArray(lista.topesProducto) ? lista.topesProducto : [];
     const topeDe = (sku, tp) => { const s = String(sku || '').toUpperCase(); let m = 0; (tp || []).forEach(t => { const b = String((t && t.buscar) || '').toUpperCase().trim(), k = Math.floor(Number(t && t.max)); if (b.length >= 4 && k >= 1 && s.indexOf(b) >= 0 && (m === 0 || k < m)) m = k; }); return m; };
     const planTope = (n, k) => { const guias = Math.ceil(n / k); return { guias, porGuia: Math.ceil(n / guias), motivo: 'limite del producto: maximo ' + k + (k === 1 ? ' pieza' : ' piezas') + ' por guia' }; };
+    // Regla completa del producto (3-dic): como topeDe pero devuelve la fila {buscar, max, apilar, L, W, H, KG} (la de menor tope si coinciden varias).
+    const topeRegla = (sku, tp) => { const s = String(sku || '').toUpperCase(); let m = null; (tp || []).forEach(t => { const b = String((t && t.buscar) || '').toUpperCase().trim(), k = Math.floor(Number(t && t.max)); if (b.length >= 4 && k >= 1 && s.indexOf(b) >= 0 && (m === null || k < Math.floor(Number(m.max)))) m = t; }); return m; };
+    // Caja final de n piezas apiladas por su lado CORTO: ese lado x n, los otros dos igual, peso x n. b = {L, W, H, KG} de UNA pieza (enteros > 0).
+    const apilarCaja = (b, n) => { const c = { L: b.L, W: b.W, H: b.H, KG: b.KG * n }; const k = (b.H <= b.L && b.H <= b.W) ? 'H' : (b.W <= b.L ? 'W' : 'L'); c[k] = b[k] * n; return c; };
     // </topeGuias>
     // <planGuias>
     // u = {L, W, H, KG} de UNA pieza (cm y kg enteros), n = piezas del pedido. Devuelve {guias, porGuia, motivo}: guias = cuantas guias, porGuia = piezas por guia (la mayor, repartidas parejo).
@@ -118,10 +122,10 @@ async function gaEnPagina(lista, opts) {
       if (ck.disabled) { salta(wgOdooBloq(po) ? 'sin venta en Odoo' : 'apartado por la pagina', po); continue; }
       if (!(WG.odooEst || {})[po]) { salta('sin estado de Odoo (no se envia sin saber su estatus)', po); continue; }
       // Tope por producto (28-nov): manda sobre el calculo de peso y tamano y no necesita medidas. Pedido de UNA linea; cancelados exentos.
-      let conTope = false;
+      let conTope = false, regAp = null, nAp = 0;
       if (!row.classList.contains('canc-ok')) {
         const prT = (WG.precios || {})[po], nT = (!!prT && Array.isArray(prT.lineas) && prT.lineas.length === 1) ? Number(prT.lineas[0].cantidad) || 0 : 0, kT = topeDe(p.sku, topes);
-        if (kT >= 1) conTope = true;
+        if (kT >= 1) { conTope = true; regAp = topeRegla(p.sku, topes); nAp = nT; }
         if (kT >= 1 && nT > kT) {
           const pt = planTope(nT, kT);
           R.grandes.push({ po, sku: String(p.sku || '').slice(0, 60), producto: String(p.producto || '').slice(0, 80), piezas: nT, guias: pt.guias, porGuia: pt.porGuia, motivo: pt.motivo });
@@ -148,6 +152,17 @@ async function gaEnPagina(lista, opts) {
           let llenoAlgo = false;
           dims.forEach(d => { const k = d.getAttribute('data-k'), v = parseInt(cjP[k], 10); if (!(parseInt(d.value, 10) > 0) && v > 0) { d.value = String(v); d.dispatchEvent(new Event('input', { bubbles: true })); d.dispatchEvent(new Event('change', { bubbles: true })); llenoAlgo = true; } });
           if (llenoAlgo) R.rellenadas.push({ po, sku: String(p.sku || ''), parcial: true });
+        }
+      }
+      // Apilar (3-dic, ella): laptops y pantallas que se apilan en UNA guia (hoja Topes por producto, APILAR = SI). Caja = la de una pieza (hoja, o la de Odoo) con su lado corto x piezas y el peso sumado. Solo pedidos de una linea dentro del tope.
+      if (conTope && regAp && regAp.apilar && nAp >= 1 && dims.length === 4) {
+        const bx = {}; dims.forEach(d => { bx[d.getAttribute('data-k')] = parseInt(d.value, 10) || 0; });
+        const hoja = ['L', 'W', 'H', 'KG'].every(k => Number(regAp[k]) > 0);
+        const b0 = hoja ? { L: Math.floor(regAp.L), W: Math.floor(regAp.W), H: Math.floor(regAp.H), KG: Math.floor(regAp.KG) } : bx;
+        if (['L', 'W', 'H', 'KG'].every(k => b0[k] > 0)) {
+          const cA = apilarCaja(b0, nAp);
+          dims.forEach(d => { d.value = String(cA[d.getAttribute('data-k')]); d.dispatchEvent(new Event('input', { bubbles: true })); d.dispatchEvent(new Event('change', { bubbles: true })); });
+          R.rellenadas.push({ po, sku: String(p.sku || ''), apilada: nAp });
         }
       }
       if (dims.length < 4 || dims.some(d => !(parseInt(d.value, 10) > 0))) { R.sinMedidas.push({ po, sku: String(p.sku || ''), producto: String(p.producto || '') }); salta('sin medidas', po); continue; }

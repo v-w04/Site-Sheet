@@ -60,7 +60,9 @@ function ggPlanTexto_(piezas, guias, porGuia, motivo) {
 // 28-nov (ella, de lo que le dijeron en el chat: "la 320 solo 2 pza porque luego esta muy pesado; la pantalla de 58 tambien 2"): TOPES POR PRODUCTO.
 // Hoja "Topes por producto": si el SKU del pedido contiene el texto de BUSCAR EN SKU, ese tope de piezas por guia manda sobre el calculo general de peso y tamano.
 var GG_TOPES_HOJA = 'Topes por producto';
-var GG_TOPES_ENC = ['BUSCAR EN SKU', 'PIEZAS MAX POR GUIA', 'ACTIVO', 'NOTA'];
+// 3-dic (ella): APILAR = SI -> las piezas del pedido van apiladas en UNA guia por el lado corto: caja final = caja de UNA pieza con su lado corto x piezas, y el peso se suma.
+// LARGO/ANCHO/ALTO CM y PESO KG = caja de UNA pieza (si van vacios se usa la de Odoo). PIEZAS MAX POR GUIA = hasta cuantas piezas apiladas caben en una guia.
+var GG_TOPES_ENC = ['BUSCAR EN SKU', 'PIEZAS MAX POR GUIA', 'ACTIVO', 'NOTA', 'APILAR', 'LARGO CM', 'ANCHO CM', 'ALTO CM', 'PESO KG'];
 var GG_TOPES_SEMILLA = [
   ['PBSTAGE320', 2, 'SI', 'JBL PartyBox Stage 320 (sola y con bateria): solo 2 por guia, pesa mucho.'],
   ['PARTYBOX320', 2, 'SI', 'JBL PartyBox 320 + Battery 400: solo 2 por guia.'],
@@ -71,6 +73,15 @@ var GG_TOPES_SEMILLA = [
   ['HIS-58QD50R', 2, 'SI', 'Pantalla Hisense 58 pulgadas QD50: 2 por guia.'],
   ['HIS-58R6E3', 2, 'SI', 'Pantalla Hisense 58 pulgadas R6: 2 por guia.'],
   ['QUA-Q58N24', 2, 'SI', 'Television Quaroni 58 pulgadas: 2 por guia.']
+].map(function (r) { return r.concat(['', '', '', '', '']); });
+
+// 3-dic (ella): laptops y pantallas que SI se apilan en una sola guia. Lo que ella escriba en la hoja con el mismo BUSCAR EN SKU manda sobre esto.
+//  - Laptop HP 14: caja de UNA pieza 40x20x10, 1 kg; 2 = 40x20x20 2 kg; hasta 4 por guia.
+//  - Pantallas TCL 40 e Insignia 40: se apilan por su lado corto (medidas y peso de Odoo); hasta 3 por guia, el peso se suma.
+var GG_APILABLES_BASE = [
+  { buscar: 'HP-14DQ6101DX', max: 4, apilar: true, L: 40, W: 20, H: 10, KG: 1 },
+  { buscar: 'TCL-40Q35F', max: 3, apilar: true, L: 0, W: 0, H: 0, KG: 0 },
+  { buscar: 'INS-NS40FEFL26', max: 3, apilar: true, L: 0, W: 0, H: 0, KG: 0 }
 ];
 
 /** Hoja "Topes por producto": se crea con sus filas solo si no existe o esta sin filas; despues es de ella. */
@@ -89,7 +100,9 @@ function ggTopesLeer_(filas) {
   (filas || []).forEach(function (f) {
     var si = /^(SI|SÍ|S|1|X|TRUE)$/i.test(String(f['ACTIVO'] == null ? '' : f['ACTIVO']).trim());
     var b = String(f['BUSCAR EN SKU'] == null ? '' : f['BUSCAR EN SKU']).trim().toUpperCase(), k = Math.floor(Number(String(f['PIEZAS MAX POR GUIA'] == null ? '' : f['PIEZAS MAX POR GUIA']).replace(/[^0-9.]/g, '')));
-    if (si && b.length >= 4 && k >= 1 && k <= 1000) out.push({ buscar: b.slice(0, 60), max: k });
+    var num = function (c) { var v = Math.floor(Number(String(f[c] == null ? '' : f[c]).replace(/[^0-9.]/g, ''))); return v > 0 && v <= 10000 ? v : 0; };
+    var ap = /^(SI|SÍ|S|1|X|TRUE)$/i.test(String(f['APILAR'] == null ? '' : f['APILAR']).trim());
+    if (si && b.length >= 4 && k >= 1 && k <= 1000) out.push({ buscar: b.slice(0, 60), max: k, apilar: ap, L: num('LARGO CM'), W: num('ANCHO CM'), H: num('ALTO CM'), KG: num('PESO KG') });
   });
   return out;
 }
@@ -100,8 +113,11 @@ function ggTopes_() {
     ggTopesAsegurar_();
     var t = peTabla_(GG_TOPES_HOJA), filas = [];
     if (t) filas = t.filas.map(function (f) { var o = {}; t.enc.forEach(function (e, i) { var k = normEnc_(e); if (k && o[k] === undefined) o[k] = f[i]; }); return o; });
-    return ggTopesLeer_(filas);
-  } catch (e) { return []; }
+    var out = ggTopesLeer_(filas), hay = {};
+    out.forEach(function (x) { hay[x.buscar] = true; });
+    GG_APILABLES_BASE.forEach(function (x) { if (!hay[x.buscar]) out.push(x); });   // la hoja manda: si ya hay una fila con ese texto, no se agrega la base
+    return out;
+  } catch (e) { return GG_APILABLES_BASE.slice(); }
 }
 
 /** Hoja "Reglas de envio": se crea con sus dos niveles solo si no existe o esta sin filas; despues es de ella (el script no la reescribe). */
@@ -255,6 +271,26 @@ function ggRecibir_(grandes) {
   }
   ggSincronizar_();
   return agregadas;
+}
+
+/** 3-dic: pedidos de Guias grandes que la extension YA COMPRO (ahora cabian en una guia apilada o por tope): se cierran como ENVIADO. Devuelve los PO cerrados. */
+function ggCerrarComprados_(comprados) {
+  var cerrados = [];
+  try {
+    var set = {}; (comprados || []).forEach(function (x) { set[String(x).replace(/\D/g, '')] = true; });
+    var h = SpreadsheetApp.getActive().getSheetByName(GG_HOJA);
+    if (!h || !Object.keys(set).length) return cerrados;
+    var m = escrMapaHoja_(h, GG_ENC, 1).col, cE = m[normEnc_('ESTADO')], cQ = m[normEnc_('QUE HACER')], cuando = Utilities.formatDate(new Date(), TZ, 'dd/MM HH:mm');
+    if (!cE) return cerrados;
+    ggLeer_(h).forEach(function (f) {
+      if (!set[f.po] || f.estado === GG_ENVIADO) return;
+      h.getRange(f.fila, cE).setValue(GG_ENVIADO);
+      if (cQ) h.getRange(f.fila, cQ).setValue('Listo: la extension compro su guia sola (' + cuando + ').');
+      cerrados.push(f.po);
+    });
+    if (cerrados.length) { SpreadsheetApp.flush(); ggSincronizar_(); logOk_(GG_ETAPA, 'Pedidos de Guias grandes cuya guia compro la extension sola (se cierran): ' + cerrados.join(', ')); flushLog_(); }
+  } catch (e) { try { logWarn_(GG_ETAPA, 'No pude cerrar los pedidos comprados: ' + String(e.message || e).split('\n')[0]); } catch (e2) {} }
+  return cerrados;
 }
 
 /** Web App guias_grandes_resultado: la extension cuenta que paso con los pedidos marcados LISTOS. */
