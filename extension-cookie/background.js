@@ -1337,7 +1337,8 @@ const GA_CAJAS_BASE = {
   'HP-16BY0299NR-PLA-9645': { L: 40, W: 20, H: 10, KG: 1 },   // 28-nov: la dicto ella ("como cualquier laptop")
   'JBL-T310CBLKAM-NEG-1005-MSI': { L: 20, W: 20, H: 20, KG: 1 },   // 28-nov: la dicto ella (audifonos)
   'JBL-SB580BLKAM-NEG-9203-MSI': { L: 40, W: 30, H: 20, KG: 2 },
-  'JBL-SB580BLKAM-NEG-9203': { L: 40, W: 30, H: 20, KG: 2 }
+  'JBL-SB580BLKAM-NEG-9203': { L: 40, W: 30, H: 20, KG: 2 },
+  'SIL-COMPUTOALLAS30PZ-NEG-6724-CVA': { L: 11, W: 8, H: 8, KG: 1 }   // 3-dic: Odoo trae medidas pero no peso; 1 kg (entero, conservador) para 30 toallitas. Corrige si pesa mas.
 };
 let gaOcupado = false, gaDesde = 0;
 

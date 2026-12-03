@@ -141,6 +141,15 @@ async function gaEnPagina(lista, opts) {
           R.rellenadas.push({ po, sku: String(p.sku || '') });
         }
       }
+      // Falta SOLO una parte (3-dic): Odoo trae largo/ancho/alto pero no el peso (o al reves). Se completa solo lo que falta con la caja guardada de ese SKU (de UNA pieza); lo que ya trae la pagina o se tecleo manda.
+      if (dims.length === 4 && dims.some(d => !(parseInt(d.value, 10) > 0)) && dims.some(d => parseInt(d.value, 10) > 0)) {
+        const cjP = (opts.cajas || {})[String(p.sku || '')];
+        if (cjP) {
+          let llenoAlgo = false;
+          dims.forEach(d => { const k = d.getAttribute('data-k'), v = parseInt(cjP[k], 10); if (!(parseInt(d.value, 10) > 0) && v > 0) { d.value = String(v); d.dispatchEvent(new Event('input', { bubbles: true })); d.dispatchEvent(new Event('change', { bubbles: true })); llenoAlgo = true; } });
+          if (llenoAlgo) R.rellenadas.push({ po, sku: String(p.sku || ''), parcial: true });
+        }
+      }
       if (dims.length < 4 || dims.some(d => !(parseInt(d.value, 10) > 0))) { R.sinMedidas.push({ po, sku: String(p.sku || ''), producto: String(p.producto || '') }); salta('sin medidas', po); continue; }
       // Peso y tamano (28-nov): un pedido de varias piezas de UN producto cuya caja junta pasa el limite necesita varias guias; no sale solo. Un pedido cancelado no cuenta.
       if (!conTope && !row.classList.contains('canc-ok')) {

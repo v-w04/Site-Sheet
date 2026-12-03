@@ -90,7 +90,7 @@ t(/"fn": "spMenuProbarProgramado", "modo": "sheet"/.test(lee('apps-script/Bot.gs
 t(/Probar el envío programado/.test(lee('apps-script/Organizar.gs')), 'guia del menu');
 // --- extension
 const man = JSON.parse(lee('extension-cookie/manifest.json'));
-t(man.version === '1.12.1', 'extension 1.12.1');
+t(man.version === '1.12.2', 'extension 1.12.2');
 t(/ver: chrome\.runtime\.getManifest\(\)\.version/.test(bg) && /r\.lider && r\.prog && r\.prog\.slot/.test(bg), 'extension: manda su version y solo el lider recibe el envio');
 t(/async function sbProgramado\(prog\)/.test(bg) && /await sbCiclo\('todo', \{ slot, espera: Number\(prog\.espera_min\) \|\| 0 \}\)/.test(bg), 'extension: corre lo mismo que Subir ambos con el slot');
 t(/Math\.max\(SB_ESPERA_ENTRE_MIN, Math\.min\(30, Number\(op && op\.espera\) \|\| 0\)\)/.test(bg), 'espera entre precios y killers: la del Sheet, nunca menos de 5 min ni mas de 30');
