@@ -49,6 +49,12 @@ function wfsAuLineas_(sh) {
   }).filter(function (x) { return x.sku && x.uni > 0; });
 }
 
+/** Texto listo para mandar por WhatsApp a quien autoriza: que envio es, cuanto trae y el link de la copia. */
+function wfsAuTextoWhatsapp_(envio, skus, piezas, url) {
+  return 'Hola, buen día. Te comparto el ' + envio + ' para autorizar: ' + skus + ' SKU · ' + piezas + ' piezas. ' +
+    'Escribe en la columna AUTORIZADO las piezas que sí se envían (0 = no se envía) y avísame cuando termines. ' + url;
+}
+
 function wfsAuHojasForm_() {
   var hojas = wfsChHojas_(SpreadsheetApp.getActive());
   var activa = SpreadsheetApp.getActiveSheet().getName();
@@ -142,6 +148,7 @@ function wfsAutorizaCopiaForm(p) {
   L.push('✅ Copia creada: ' + lin.length + ' SKU · ' + piezas + ' piezas.');
   L.push('• ' + url);
   L.push('• Cuando la persona termine: 📥 Traer autorizado.');
+  L.push('📱 WhatsApp (copia y pega): ' + wfsAuTextoWhatsapp_(sh.getName(), lin.length, piezas, url));
   try { logOk_('WFS-AUTORIZA', 'Copia para autorización creada de ' + sh.getName(), lin.length + ' SKU · ' + piezas + ' pzas'); } catch (e) { /* log: no frena */ }
   return { ok: true, lineas: L };
 }

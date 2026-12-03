@@ -591,8 +591,7 @@ function wfsCrearHojaEnvio_(opts) {
 
   const choferes = opts.choferes || [];
   const camionetas = opts.camionetas || [];
-  if (!choferes.length) throw new Error('No elegiste ningún chofer.');
-  if (!camionetas.length) throw new Error('No elegiste ninguna camioneta.');
+  // Choferes, camionetas y fecha son opcionales: se llenan despues con ✏️ Cambiar choferes y camionetas (la cita llega despues de autorizar).
 
   const prop0 = wfsLeerEnvioFinal_(ss);
   if (!prop0.filas.length) throw new Error('El bloque ENVÍO FINAL no tiene nada con unidades.');
@@ -834,14 +833,14 @@ function wfsHtmlNuevoEnvio_() {
 '<h3>Nuevo envío a WFS</h3><p class="sub" id="resumen">Cargando…</p>' +
 '<div class="f">' +
 '<div><label>N° de envío</label><input type="text" id="num" size="4"></div>' +
-'<div><label>Fecha de la cita</label><input type="date" id="fecha"></div>' +
+'<div><label>Fecha de la cita (opcional)</label><input type="date" id="fecha"></div>' +
 '<div><label>Hora</label><input type="time" id="hora" value="08:00"></div>' +
 '<div><label>ID de envío (opcional)</label><input type="text" id="idenv" size="12"></div>' +
 '<div><label>Delivery (opcional)</label><input type="text" id="deliv" size="12"></div>' +
 '</div>' +
 '<div class="row">' +
-'<div class="col"><fieldset><legend>¿Quiénes van?</legend><div id="chof"></div></fieldset></div>' +
-'<div class="col"><fieldset><legend>¿Qué camionetas?</legend><div id="cam"></div></fieldset></div>' +
+'<div class="col"><fieldset><legend>¿Quiénes van? (opcional)</legend><div id="chof"></div></fieldset></div>' +
+'<div class="col"><fieldset><legend>¿Qué camionetas? (opcional)</legend><div id="cam"></div></fieldset></div>' +
 '</div>' +
 '<button id="btn" onclick="crear()" disabled>Crear hoja del envío</button>' +
 '<div id="res"></div>' +
@@ -865,11 +864,8 @@ function wfsHtmlNuevoEnvio_() {
 'function crear(){' +
 ' var ch=marcados("ch",D.choferes,function(x){return {nombre:x.a,curp:x.b,contacto:x.c};});' +
 ' var cm=marcados("cm",D.camionetas,function(x){return {placas:x.a,color:x.b,tipo:x.c};});' +
-' if(!ch.length){muestra("err","Marca al menos un chofer.");return;}' +
-' if(!cm.length){muestra("err","Marca al menos una camioneta.");return;}' +
 ' var f=document.getElementById("fecha").value;' +
-' if(!f){muestra("err","Pon la fecha de la cita.");return;}' +
-' var et=f.split("-");var etiqueta=et[2]+"/"+et[1]+"/"+et[0].slice(2);' +
+' var etiqueta="";if(f){var et=f.split("-");etiqueta=et[2]+"/"+et[1]+"/"+et[0].slice(2);}' +
 ' document.getElementById("btn").disabled=true;muestra("ok","Creando…");' +
 ' google.script.run.withSuccessHandler(function(r){muestra("ok",r);})' +
 '  .withFailureHandler(function(e){document.getElementById("btn").disabled=false;muestra("err",e.message);})' +
