@@ -300,6 +300,14 @@ function ggRecibirResultado_(p) {
   var marcados = limpia(p.marcados), sinGuia = limpia(p.sinGuia), fallos = [];
   (p.fallos || []).slice(0, 40).forEach(function (f) { f = f || {}; var po = limpia([f.po])[0]; if (po) fallos.push({ po: po, error: String(f.error || '').replace(/[\r\n]+/g, ' ').slice(0, 140) }); });
   var real = p.modo === 'real', errG = String(p.error || '').replace(/[\r\n]+/g, ' ').slice(0, 160);
+  if (p.tipo === 'yaguia') {   // 4-dic: pedidos que ya tenian guia y se marcaron enviados solos (no son de Guias grandes)
+    if (!real) { var sim2 = limpia(p.marcarian); if (sim2.length) logOk_(GG_ETAPA, 'PRUEBA (no marca nada): con guia sin marcar, se marcarian enviados ' + sim2.join(', ')); }
+    if (real && marcados.length) logOk_(GG_ETAPA, 'Pedidos que ya tenian guia: marcados como enviados solos ' + marcados.join(', '), { ordenes: marcados });
+    if (real && fallos.length) logWarn_(GG_ETAPA, 'No pude marcar enviados (ya tenian guia): ' + fallos.map(function (f) { return f.po + (f.error ? ' (' + f.error + ')' : ''); }).join('; ') + '. Se reintenta; maximo 3 veces al dia.');
+    if (errG) logWarn_(GG_ETAPA, 'No pude revisar los pedidos con guia sin marcar: ' + errG);
+    flushLog_();
+    return { ok: true };
+  }
   if (!real) {
     var simul = limpia(p.marcarian);
     if (simul.length) logOk_(GG_ETAPA, 'PRUEBA (no marca nada): se marcarian enviados ' + simul.join(', '));

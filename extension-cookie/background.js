@@ -1376,7 +1376,7 @@ async function gaReabrirSeller() {
 async function gaCiclo(forzar, soloPrueba, manualReal) {
   if (gaOcupado && Date.now() - gaDesde > 20 * 60000) gaOcupado = false;   // una corrida colgada no bloquea para siempre
   if (gaOcupado) return { ok: false, error: 'ocupado' };
-  const g = await chrome.storage.local.get(['url', 'clave', 'gaActivo', 'gaModo', 'gaPruebaOk', 'gaIntentadas', 'gaFallos', 'gaGrandesFallos', 'gaVistas', 'gaCajas']);
+  const g = await chrome.storage.local.get(['url', 'clave', 'gaActivo', 'gaModo', 'gaPruebaOk', 'gaIntentadas', 'gaFallos', 'gaFalloTs', 'gaDesbloq', 'gaGrandesFallos', 'gaVistas', 'gaCajas']);
   if (!forzar) {
     if (!g.gaActivo) return { ok: true, apagado: true };
     if (!forzar && !(await tengoTurno())) { await estadoGA(true, enEsperaTxt()); return { ok: true, espera: true, turno: false }; }   // otra computadora tiene el turno
@@ -1420,7 +1420,16 @@ async function gaCiclo(forzar, soloPrueba, manualReal) {
       return { ok: false, error: 'sin_sesion_site' };
     }
     const hoy = new Date().toDateString();
-    const intentadas = (g.gaIntentadas && g.gaIntentadas.dia === hoy) ? g.gaIntentadas.pos : [];
+    let intentadas = (g.gaIntentadas && g.gaIntentadas.dia === hoy) ? g.gaIntentadas.pos : [];
+    // 4-dic: un pedido que Walmart rechazo 3 veces (ej. HTTP 520) ya no queda bloqueado todo el dia: pasada 1 hora se le da otra tanda de 3 intentos (hasta 2 tandas extra al dia). Solo los que fallaron sin pagar guia.
+    const falloTs = (g.gaFalloTs && g.gaFalloTs.dia === hoy) ? Object.assign({}, g.gaFalloTs.t) : {};
+    const desbloq = (g.gaDesbloq && g.gaDesbloq.dia === hoy) ? Object.assign({}, g.gaDesbloq.n) : {};
+    const fallosPrev = (g.gaFallos && g.gaFallos.dia === hoy) ? g.gaFallos.n : {};
+    const reabiertos = new Set();
+    Object.keys(fallosPrev).forEach(po => {
+      if (fallosPrev[po] >= 3 && intentadas.indexOf(po) >= 0 && (desbloq[po] || 0) < 2 && (Date.now() - (falloTs[po] || 0)) >= 60 * 60000) reabiertos.add(po);
+    });
+    if (reabiertos.size) { intentadas = intentadas.filter(po => !reabiertos.has(po)); reabiertos.forEach(po => { desbloq[po] = (desbloq[po] || 0) + 1; }); }
     const tVisto = Date.now();   // hora en que la extension VIO la lista (no cuando termino de comprar)
     await estadoGA(true, (modo === 'real' ? 'Comprando guias' : 'Probando (no compra nada)') + '...', true);
     const argsPagina = [lista, { modo, vistas: g.gaVistas || {}, cajas: Object.assign({}, GA_CAJAS_BASE, g.gaCajas || {}), cajasPrefijo: GA_CAJAS_PREFIJO, yaIntentadas: intentadas, esperaMs: 150000, compraMs: 600000 }];
@@ -1460,11 +1469,12 @@ async function gaCiclo(forzar, soloPrueba, manualReal) {
     // Las que Walmart rechazo SIN pagar guia (fallo transitorio) se reintentan en la siguiente corrida, hasta 3 veces al dia;
     // las que salieron bien o quedaron con guia pagada (solo falta marcar) no se vuelven a comprar nunca.
     const cuentaF = (g.gaFallos && g.gaFallos.dia === hoy) ? Object.assign({}, g.gaFallos.n) : {};
+    reabiertos.forEach(po => { cuentaF[po] = 0; });   // nueva tanda de 3 intentos
     const malas = new Set((res.fallos || []).filter(f => !f.pagada).map(f => String(f.po)));
-    malas.forEach(po => { cuentaF[po] = (cuentaF[po] || 0) + 1; });
+    malas.forEach(po => { cuentaF[po] = (cuentaF[po] || 0) + 1; falloTs[po] = Date.now(); });
     const fijas = (res.intentados || []).filter(po => !malas.has(String(po)) || cuentaF[String(po)] >= 3);
     const nuevas = Array.from(new Set(intentadas.concat(fijas)));
-    const guardar = { gaIntentadas: { dia: hoy, pos: nuevas }, gaFallos: { dia: hoy, n: cuentaF } };
+    const guardar = { gaIntentadas: { dia: hoy, pos: nuevas }, gaFallos: { dia: hoy, n: cuentaF }, gaFalloTs: { dia: hoy, t: falloTs }, gaDesbloq: { dia: hoy, n: desbloq } };
     if (res.modo === 'prueba' && res.ok && !res.error) guardar.gaPruebaOk = true;
     // hora en que se vio por primera vez cada pedido (para la espera de 30 min); los que ya no estan en la lista de Walmart se olvidan
     if (Array.isArray(res.vistos) && res.vistos.length) {
@@ -1488,6 +1498,22 @@ async function gaCiclo(forzar, soloPrueba, manualReal) {
         if ((gm.marcados || []).length) res.grandesMarcados = gm.marcados.length;
       }
     } catch (eGm) { try { await llamarSheet(url, { accion: 'guias_grandes_resultado', clave: g.clave, modo, marcados: [], sinGuia: [], fallos: [], error: String((eGm && eGm.message) || eGm).slice(0, 150) }); } catch (eGm2) {} }
+    // 4-dic (ella: "que lo haga el sistema"): pedidos que YA tienen guia pero Walmart los sigue en Nuevo: se marcan enviados con el boton de la pagina. NO compra ninguna guia. Hasta 3 intentos al dia por pedido.
+    try {
+      const gy = (await chrome.storage.local.get('gaYaFallos')).gaYaFallos;
+      const cuentaY = (gy && gy.dia === hoy) ? Object.assign({}, gy.n) : {};
+      const exclY = Object.keys(cuentaY).filter(po => cuentaY[po] >= 3);
+      if (!res.error) {
+        await estadoGA(true, 'Marcando enviados los pedidos que ya tienen guia...', true);
+        const ry = await conTope(chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: gaMarcarListos, args: [[], { modo, todas: true, excluir: exclY, esperaMs: 120000, marcarMs: 300000 }] }), 8 * 60000);
+        const gy2 = (ry && ry[0] && ry[0].result) || { ok: false, error: 'la_pagina_no_respondio', marcados: [], fallos: [], marcarian: [] };
+        (gy2.fallos || []).forEach(f => { cuentaY[String(f.po)] = (cuentaY[String(f.po)] || 0) + 1; });
+        await chrome.storage.local.set({ gaYaFallos: { dia: hoy, n: cuentaY } });
+        if ((gy2.marcados || []).length || (gy2.marcarian || []).length || (gy2.fallos || []).length || gy2.error) {
+          await llamarSheet(url, { accion: 'guias_grandes_resultado', tipo: 'yaguia', clave: g.clave, modo: gy2.modo || modo, marcados: gy2.marcados || [], marcarian: gy2.marcarian || [], sinGuia: [], fallos: gy2.fallos || [], error: gy2.error || '' });
+        }
+      }
+    } catch (eYa) {}
     // 28-nov: pedidos con MUCHAS PIEZAS / mucho peso que siguen en POR HACER: lee en Seller Center (SOLO LECTURA) cuantas guias tiene ya cada uno. Si son las necesarias,
     // cubren todas las piezas y llevan GG_ESTABLE_MIN min sin cambiar, el Sheet los libera solo (como si marcaras GUIAS LISTAS). En PRUEBA el Sheet solo avisa.
     try {

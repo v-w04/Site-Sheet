@@ -1,6 +1,7 @@
 // t100: GuiasGrandes.gs (24-nov): pedidos con MUCHAS PIEZAS de un mismo producto. La guia NO sale sola: hoja "Guias grandes", casilla GUIAS LISTAS,
 // aviso rojo, y la extension marca enviado SOLO cuando ella da la casilla. Hoja simulada y chrome simulado; nada real.
 process.env.TZ = 'America/Mexico_City';
+const EXV = w => w.log.exec.filter(e => !(e.args && e.args[1] && e.args[1].todas));   // 4-dic: la llamada de marcar 'los que ya tienen guia' no cuenta aqui
 const fs = require('fs'), vm = require('vm'), path = require('path');
 let ok = 0, bad = 0; const t = (c, m) => { c ? ok++ : (bad++, console.log('FALLA', m)); };
 
@@ -159,26 +160,26 @@ function mundo(opt) {
   let w = mundo({}); await corre(w, true, false);
   const rep = w.log.sheet.find(x => x.accion === 'guias_reporte');
   t(rep && rep.corrida.grandes.length === 1 && rep.corrida.grandes[0].po === PO1 && rep.corrida.grandes[0].piezas === 10, 'el reporte al Sheet lleva los pedidos con muchas piezas');
-  t(w.log.exec.length === 1 && !w.log.sheet.some(x => x.accion === 'guias_grandes_resultado'), 'sin pedidos marcados LISTOS no corre el marcado ni avisa');
+  t(EXV(w).length === 1 && !w.log.sheet.some(x => x.accion === 'guias_grandes_resultado' && x.tipo !== 'yaguia'), 'sin pedidos marcados LISTOS no corre el marcado ni avisa');
   // con listos: segundo executeScript y aviso al Sheet
   w = mundo({ lista: { ok: true, retener: [], enviar: [], forzados: [], conflictos: [], umbralPct: 3, maxPiezas: 5, grandesListos: [PO1] } }); await corre(w, true, false);
-  t(w.log.exec.length === 2 && w.log.exec[1].func.name === 'gaMarcarListos' && w.log.exec[1].args[0].join() === PO1 && w.log.exec[1].args[1].modo === 'real', 'con pedidos LISTOS corre gaMarcarListos en modo real');
+  t(EXV(w).length === 2 && EXV(w)[1].func.name === 'gaMarcarListos' && EXV(w)[1].args[0].join() === PO1 && EXV(w)[1].args[1].modo === 'real', 'con pedidos LISTOS corre gaMarcarListos en modo real');
   let gr = w.log.sheet.find(x => x.accion === 'guias_grandes_resultado');
   t(gr && gr.marcados.join() === PO1 && gr.modo === 'real', 'avisa al Sheet cuales marco: ' + JSON.stringify(gr));
   // el boton del popup (prueba) nunca marca de verdad
   w = mundo({ lista: { ok: true, retener: [], enviar: [], forzados: [], conflictos: [], umbralPct: 3, maxPiezas: 5, grandesListos: [PO1] } }); await corre(w, true, true);
-  t(w.log.exec[1].args[1].modo === 'prueba', 'con el boton (prueba) el marcado tambien va en prueba');
+  t(EXV(w)[1].args[1].modo === 'prueba', 'con el boton (prueba) el marcado tambien va en prueba');
   // si la compra de guias fallo (error), no se intenta marcar
   w = mundo({ lista: { ok: true, retener: [], enviar: [], forzados: [], conflictos: [], umbralPct: 3, maxPiezas: 5, grandesListos: [PO1] }, principal: { ok: false, modo: 'real', comprados: [], saltados: {}, sinMedidas: [], grandes: [], resultados: {}, error: 'odoo_no_contesto', vistos: [] } });
   await corre(w, true, false);
-  t(w.log.exec.length === 1, 'si la pagina fallo (error), no intenta marcar');
+  t(EXV(w).length === 1, 'si la pagina fallo (error), no intenta marcar');
   // 3 intentos al dia por pedido
   w = mundo({ lista: { ok: true, retener: [], enviar: [], forzados: [], conflictos: [], umbralPct: 3, maxPiezas: 5, grandesListos: [PO1] }, marcar: { ok: true, modo: 'real', marcados: [], marcarian: [], sinGuia: [], fallos: [{ po: PO1, error: 'x' }], error: '' } });
   await corre(w, true, false); await corre(w, true, false); await corre(w, true, false); await corre(w, true, false);
-  const llamadasMarcar = w.log.exec.filter(e => e.func.name === 'gaMarcarListos').length;
+  const llamadasMarcar = EXV(w).filter(e => e.func.name === 'gaMarcarListos').length;
   t(llamadasMarcar === 3, 'maximo 3 intentos al dia por pedido: ' + llamadasMarcar);
   // manifest
-  t(JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')).version === '1.12.3', 'extension 1.12.3 (t100)');
+  t(JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')).version === '1.12.5', 'extension 1.12.5 (t100)');
   t(!/\btope\b/i.test(gaSrc.replace(/\/\/.*$/gm, '')), 'autoguias.js sigue sin logica de tope por corrida');
   console.log(bad ? ('FALLAN ' + bad + ' (ok ' + ok + ')') : ('t100 ok ' + ok)); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('FALLA excepcion', e && e.stack || e); process.exit(1); });

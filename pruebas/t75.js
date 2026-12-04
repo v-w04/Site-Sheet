@@ -1,4 +1,5 @@
 // gaCiclo (extension-cookie/background.js): apagado por defecto, solo prueba hasta que una prueba salga bien, falla cerrado, reporta al Sheet.
+const EXV = w => w.log.exec.filter(e => !(e.args && e.args[1] && e.args[1].todas));   // 4-dic: la llamada de marcar 'los que ya tienen guia' no cuenta aqui
 const fs=require('fs'),vm=require('vm'),path=require('path');
 let ok=0,bad=0;const t=(c,m)=>{c?ok++:(bad++,console.log('FALLA',m))};
 const dir=path.join(__dirname,'..','extension-cookie');
@@ -37,7 +38,7 @@ const h=new Date().getHours();
 t(/const GA_HORA_INI = 0, GA_HORA_FIN = 24;/.test(fs.readFileSync(__dirname+'/../extension-cookie/background.js','utf8')),'guias automaticas: todo el dia (0 a 24 h)');
 // boton del popup = prueba siempre
 w=mundo({store:{gaActivo:true,gaModo:'real'}});r=await corre(w,true,true);
-t(w.log.exec.length===1&&w.log.exec[0].world==='MAIN'&&w.log.exec[0].args[1].modo==='prueba','el boton SIEMPRE corre en modo prueba aunque este en REAL');
+t(EXV(w).length===1&&EXV(w)[0].world==='MAIN'&&EXV(w)[0].args[1].modo==='prueba','el boton SIEMPRE corre en modo prueba aunque este en REAL');
 t(w.store.gaPruebaOk===true,'una prueba sin error deja gaPruebaOk');
 t(w.log.sheet[0].accion==='guias_lista'&&w.log.sheet.some(x=>x.accion==='guias_reporte'),'pide la lista y reporta al Sheet');
 const rep=w.log.sheet.find(x=>x.accion==='guias_reporte').corrida;
@@ -46,25 +47,25 @@ t(w.log.removed.length===1,'cierra su pestana');
 t(w.log.tabs[0]==='https://electronicsmexico.site/walmart/guias','solo abre la pagina de Guias del site');
 // real sin prueba previa: se degrada a prueba
 w=mundo({store:{gaActivo:true,gaModo:'real'}});await corre(w,true,false);
-t(w.log.exec[0].args[1].modo==='prueba','modo REAL sin prueba previa: corre como prueba');
+t(EXV(w)[0].args[1].modo==='prueba','modo REAL sin prueba previa: corre como prueba');
 // real con prueba previa: compra
 w=mundo({store:{gaActivo:true,gaModo:'real',gaPruebaOk:true}});r=await corre(w,true,false);
-t(w.log.exec[0].args[1].modo==='real'&&w.log.exec[0].args[1].tope===undefined,'modo REAL con prueba previa: sin tope');
+t(EXV(w)[0].args[1].modo==='real'&&EXV(w)[0].args[1].tope===undefined,'modo REAL con prueba previa: sin tope');
 t(w.store.gaIntentadas&&w.store.gaIntentadas.pos.includes('609100000001'),'guarda las intentadas del dia para no repetir');
 // hora de primera vista (espera de 30 min): se guarda una vez y no se reinicia
 const t1=w.store.gaVistas&&w.store.gaVistas['609100000001'];
 t(t1>0&&w.store.gaVistas['609100000002']>0,'guarda la hora en que vio por primera vez cada pedido');
 // segunda corrida pasa las intentadas
 w.log.exec.length=0;await new Promise(r=>setTimeout(r,5));await corre(w,true,false);
-t(w.log.exec[0].args[1].vistas['609100000001']===t1&&w.store.gaVistas['609100000001']===t1,'la hora de primera vista NO se reinicia en la siguiente corrida');
-w.log.exec.length=0;await corre(w,true,false);t(w.log.exec[0].args[1].yaIntentadas.includes('609100000001'),'la siguiente corrida recibe las ya intentadas');
+t(EXV(w)[0].args[1].vistas['609100000001']===t1&&w.store.gaVistas['609100000001']===t1,'la hora de primera vista NO se reinicia en la siguiente corrida');
+w.log.exec.length=0;await corre(w,true,false);t(EXV(w)[0].args[1].yaIntentadas.includes('609100000001'),'la siguiente corrida recibe las ya intentadas');
 // falla cerrado: lista mala
 w=mundo({store:{gaActivo:true,gaModo:'real',gaPruebaOk:true},lista:{ok:false,error:'sin_hoja_cancelaciones'}});r=await corre(w,true,false);
-t(w.log.tabs.length===0&&w.log.exec.length===0&&!r.ok,'sin lista del Sheet: no abre ni compra nada');
-w=mundo({store:{gaActivo:true,gaModo:'real',gaPruebaOk:true},lista:null});r=await corre(w,true,false);t(w.log.exec.length===0,'Sheet no responde: no compra');
+t(w.log.tabs.length===0&&EXV(w).length===0&&!r.ok,'sin lista del Sheet: no abre ni compra nada');
+w=mundo({store:{gaActivo:true,gaModo:'real',gaPruebaOk:true},lista:null});r=await corre(w,true,false);t(EXV(w).length===0,'Sheet no responde: no compra');
 // site sin sesion (redirige a login)
 w=mundo({store:{gaActivo:true,gaModo:'real',gaPruebaOk:true},urlFinal:'https://electronicsmexico.site/login'});r=await corre(w,true,false);
-t(w.log.exec.length===0&&w.store.estadoGA&&/sin sesion/i.test(w.store.estadoGA.texto),'site sin sesion: no corre nada y lo dice');
+t(EXV(w).length===0&&w.store.estadoGA&&/sin sesion/i.test(w.store.estadoGA.texto),'site sin sesion: no corre nada y lo dice');
 // sin configuracion
 w=mundo({store:{gaActivo:true,clave:''}});r=await corre(w,true,false);t(r.error==='sin_config'&&w.log.tabs.length===0,'sin clave: no hace nada');
 // prueba con error NO habilita REAL

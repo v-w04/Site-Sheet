@@ -2,6 +2,7 @@
 // Reabre una pestana propia de Seller Center, recarga Guias y vuelve a leer (hasta 2 veces). Si Seller pide login/2FA, lo dice claro.
 // Chrome simulado; nada real.
 process.env.TZ = 'America/Mexico_City';
+const EXV = w => w.log.exec.filter(e => !(e.args && e.args[1] && e.args[1].todas));   // 4-dic: la llamada de marcar 'los que ya tienen guia' no cuenta aqui
 const fs = require('fs'), vm = require('vm'), path = require('path');
 let ok = 0, bad = 0; const t = (c, m) => { c ? ok++ : (bad++, console.log('FALLA', m)); };
 const dir = path.join(__dirname, '..', 'extension-cookie');
@@ -42,11 +43,11 @@ const reporte = (w) => (w.log.sheet.find(x => x.accion === 'guias_reporte') || {
 (async () => {
   // 1) todo bien a la primera: no abre Seller Center ni recarga nada
   let w = mundo({ corridas: [bien] }); await corre(w, true, false);
-  t(w.log.exec.length === 1 && w.log.reload.length === 0 && !w.log.creadas.some(u => /seller/.test(u)), 'sin error: una sola lectura, no abre Seller Center ni recarga');
+  t(EXV(w).length === 1 && w.log.reload.length === 0 && !w.log.creadas.some(u => /seller/.test(u)), 'sin error: una sola lectura, no abre Seller Center ni recarga');
 
   // 2) falla la lectura de Walmart y el reintento funciona: se recupera solo
   w = mundo({ corridas: [mal(), bien] }); await corre(w, true, false);
-  t(w.log.exec.length === 2, '2 lecturas (la que fallo + el reintento): ' + w.log.exec.length);
+  t(EXV(w).length === 2, '2 lecturas (la que fallo + el reintento): ' + EXV(w).length);
   t(w.log.creadas.filter(u => /seller\.walmart\.com/.test(u)).length === 1, 'abrio UNA pestana propia de Seller Center');
   t(w.log.reload.join() === '7', 'recargo la pestana de Guias (7)');
   t(reporte(w).error === '', 'el reporte al Sheet no lleva error cuando se recupero: ' + reporte(w).error);
@@ -55,17 +56,17 @@ const reporte = (w) => (w.log.sheet.find(x => x.accion === 'guias_reporte') || {
 
   // 3) Seller Center pide login/2FA: no se puede seguir solo, no reintenta y lo dice claro
   w = mundo({ corridas: [mal(), bien], sellerUrl: 'https://seller.walmart.com/login?redirect=/orders' }); await corre(w, true, false);
-  t(w.log.exec.length === 1, 'con login pedido no hace otra lectura');
+  t(EXV(w).length === 1, 'con login pedido no hace otra lectura');
   t(/pide iniciar sesion/.test(reporte(w).error) && /^sin_sesion_de_walmart/.test(reporte(w).error), 'el Sheet recibe el motivo: ' + reporte(w).error);
   t(estadoGA(w).ok === false && /pide iniciar sesion/.test(estadoGA(w).texto || ''), 'el popup dice que hay que entrar a Seller Center: ' + (estadoGA(w).texto || ''));
   t(w.log.remove.includes(9), 'cierra la pestana de Seller que abrio');
   // y un sitio externo (SSO) tambien cuenta como login
   w = mundo({ corridas: [mal(), bien], sellerUrl: 'https://login.walmart.com/authorize?x=1' }); await corre(w, true, false);
-  t(w.log.exec.length === 1 && /pide iniciar sesion/.test(reporte(w).error), 'redireccion a otro host (SSO) tambien se toma como sesion perdida');
+  t(EXV(w).length === 1 && /pide iniciar sesion/.test(reporte(w).error), 'redireccion a otro host (SSO) tambien se toma como sesion perdida');
 
   // 4) sigue fallando: 1 lectura + 2 reintentos y se rinde con el motivo
   w = mundo({ corridas: [mal()] }); await corre(w, true, false);
-  t(w.log.exec.length === 3, 'maximo 2 reintentos (3 lecturas): ' + w.log.exec.length);
+  t(EXV(w).length === 3, 'maximo 2 reintentos (3 lecturas): ' + EXV(w).length);
   t(/tras 2 reintento/.test(reporte(w).error) && /Failed to fetch/.test(reporte(w).error), 'el error lleva lo que dijo la pagina y los reintentos: ' + reporte(w).error);
   t(w.log.reload.length === 2, 'recargo Guias 2 veces');
   t(w.log.creadas.filter(u => /seller\.walmart\.com/.test(u)).length === 2, 'cada reintento abre su pestana propia');
@@ -73,21 +74,21 @@ const reporte = (w) => (w.log.sheet.find(x => x.accion === 'guias_reporte') || {
 
   // 5) otros errores NO se reintentan (no son de sesion)
   w = mundo({ corridas: [mal({ error: 'odoo_no_contesto', detalle: '' })] }); await corre(w, true, false);
-  t(w.log.exec.length === 1 && !w.log.creadas.some(u => /seller/.test(u)), 'odoo_no_contesto no abre Seller ni reintenta');
+  t(EXV(w).length === 1 && !w.log.creadas.some(u => /seller/.test(u)), 'odoo_no_contesto no abre Seller ni reintenta');
   w = mundo({ corridas: [mal({ error: 'la_pagina_no_termino_de_cargar', detalle: '' })] }); await corre(w, true, false);
-  t(w.log.exec.length === 1, 'la_pagina_no_termino_de_cargar tampoco se reintenta aqui');
+  t(EXV(w).length === 1, 'la_pagina_no_termino_de_cargar tampoco se reintenta aqui');
 
   // 6) falta la extension de Guias Walmart (WMExt): tambien se reintenta (recarga la pagina)
   w = mundo({ corridas: [mal({ error: 'falta_la_extension_de_guias', detalle: '' }), bien] }); await corre(w, true, false);
-  t(w.log.exec.length === 2 && w.log.reload.length === 1, 'falta_la_extension_de_guias: recarga y vuelve a leer');
+  t(EXV(w).length === 2 && w.log.reload.length === 1, 'falta_la_extension_de_guias: recarga y vuelve a leer');
 
   // 7) al recargar Guias el site pide sesion: no sigue
   w = mundo({ corridas: [mal(), bien], guiasTrasRecarga: 'https://electronicsmexico.site/login' }); await corre(w, true, false);
-  t(w.log.exec.length === 1 && /^sin_sesion_site/.test(reporte(w).error) && /pidio sesion/.test(reporte(w).error), 'si el site pide login al recargar, lo reporta: ' + reporte(w).error);
+  t(EXV(w).length === 1 && /^sin_sesion_site/.test(reporte(w).error) && /pidio sesion/.test(reporte(w).error), 'si el site pide login al recargar, lo reporta: ' + reporte(w).error);
 
   // 8) una lectura que ya empezo a comprar (error distinto) nunca se repite: los pedidos ya comprados no se vuelven a tocar
   w = mundo({ corridas: [Object.assign(mal({ error: 'la_pagina_no_respondio', detalle: '' }), { comprados: ['609132000000001'] })] }); await corre(w, true, false);
-  t(w.log.exec.length === 1, 'la_pagina_no_respondio (pudo estar comprando) NO se reintenta');
+  t(EXV(w).length === 1, 'la_pagina_no_respondio (pudo estar comprando) NO se reintenta');
 
   // 9) gaEnPagina deja dicho el texto real de la pagina cuando Walmart no se lee
   const ctx = vm.createContext({ console, setTimeout: f => { Promise.resolve().then(f); return 0; }, Date, Promise, Math, Array, Object, String, Number, Set, RegExp, Error, JSON });
@@ -99,6 +100,6 @@ const reporte = (w) => (w.log.sheet.find(x => x.accion === 'guias_reporte') || {
   const R = await vm.runInContext('gaEnPagina', ctx)(lista, { modo: 'real', esperaMs: 5000 });
   t(R.error === 'sin_sesion_de_walmart' && /401/.test(R.detalle || '') && !/Casi siempre/.test(R.detalle || ''), 'gaEnPagina guarda el texto real sin el consejo generico: ' + JSON.stringify(R.detalle));
 
-  t(JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')).version === '1.12.3', 'extension 1.12.3');
+  t(JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')).version === '1.12.5', 'extension 1.12.5');
   console.log(bad ? ('FALLAN ' + bad + ' (ok ' + ok + ')') : ('t101 ok ' + ok)); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('FALLA excepcion', e && e.stack || e); process.exit(1); });

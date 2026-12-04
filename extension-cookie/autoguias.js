@@ -260,12 +260,23 @@ async function gaMarcarListos(listos, opts) {
   const R = { ok: false, modo: opts.modo === 'real' ? 'real' : 'prueba', marcados: [], marcarian: [], sinGuia: [], fallos: [], error: '' };
   try {
     const set = new Set((listos || []).map(String));
-    if (!set.size) { R.ok = true; return R; }
+    if (!set.size && !opts.todas) { R.ok = true; return R; }
     const t0 = Date.now();
     while (typeof WG === 'object' && WG && WG.corriendo && Date.now() - t0 < (opts.esperaMs || 120000)) await esp(1000);
     if (typeof WG !== 'object' || !WG || typeof wgReintentarMarcar !== 'function') { R.error = 'la_pagina_no_sabe_marcar'; return R; }
     if (WG.corriendo) { R.error = 'la_pagina_sigue_ocupada'; return R; }
     if (!WG.odooOk) { R.error = 'odoo_no_contesto'; return R; }
+    // 4-dic (ella: "que lo haga el sistema"): TODOS los pedidos que la pagina ya ve con guia y siguen sin marcar enviados (la guia se creo fuera de la compra automatica). No compra nada; salta cancelados en Odoo, sin estado de Odoo y los excluidos.
+    if (opts.todas) {
+      Array.from(document.querySelectorAll('.wg-row')).forEach(row => {
+        const p = (WG.pedidos || [])[parseInt(row.getAttribute('data-i'), 10)];
+        if (!p || !p.yaTieneGuia) return;
+        const po = String(p.po || '');
+        if (!po || row.classList.contains('canc-ok') || !(WG.odooEst || {})[po] || (opts.excluir || []).indexOf(po) >= 0) return;
+        set.add(po);
+      });
+      if (!set.size) { R.ok = true; return R; }
+    }
     const pedidos = (WG.pedidos || []).filter(p => p && set.has(String(p.po || '')));
     const conGuia = pedidos.filter(p => p.yaTieneGuia).map(p => String(p.po));
     R.sinGuia = pedidos.filter(p => !p.yaTieneGuia).map(p => String(p.po));
