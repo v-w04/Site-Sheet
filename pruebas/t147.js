@@ -35,7 +35,7 @@ r = corre(['20', '89', '51', '8'], { buscar: 'ABCD', max: 3, apilar: false }, 2)
 const ctx = { console, Number, String, Object, Array, Math, isFinite, RegExp, JSON, Date }; vm.createContext(ctx);
 vm.runInContext(src('apps-script/GuiasGrandes.gs'), ctx);
 const R = x => vm.runInContext(x, ctx);
-t(R('GG_APILABLES_BASE.map(function(x){return x.buscar+":"+x.max}).join()') === 'HP-14DQ6101DX:4,TCL-40Q35F:3,INS-NS40FEFL26:3', 'base: HP 4, TCL 3, Insignia 3');
+t(R('GG_APILABLES_BASE.map(function(x){return x.buscar+":"+x.max}).join()') === 'HP-14DQ6101DX:4,TCL-40Q35F:3,INS-NS40FEFL26:3,MOCHILA:5', 'base: HP 4, TCL 3, Insignia 3, Mochila 5');
 ctx.F = [{ 'BUSCAR EN SKU': 'hp-14dq6101dx', 'PIEZAS MAX POR GUIA': 4, ACTIVO: 'SI', APILAR: 'SI', 'LARGO CM': 40, 'ANCHO CM': '20', 'ALTO CM': 10, 'PESO KG': '1 kg' }, { 'BUSCAR EN SKU': 'PARTYBOX', 'PIEZAS MAX POR GUIA': 2, ACTIVO: 'SI' }];
 const tl = R('ggTopesLeer_(F)');
 t(tl[0].apilar === true && tl[0].L === 40 && tl[0].W === 20 && tl[0].H === 10 && tl[0].KG === 1 && tl[1].apilar === false && tl[1].KG === 0, 'ggTopesLeer_ lee APILAR y la caja de una pieza: ' + JSON.stringify(tl));
@@ -44,4 +44,7 @@ t(R('GG_TOPES_SEMILLA.every(function(r){return r.length===GG_TOPES_ENC.length})'
 const iC = src('apps-script/GuiasAuto.gs').indexOf('ggCerrarComprados_(limpio.comprados)'), iR = src('apps-script/GuiasAuto.gs').indexOf('cgRegistrarCompras_(limpio.comprados)');
 t(iC > 0 && iC < iR, 'guias_reporte cierra de Guias grandes los pedidos que la extension compro (solo REAL)');
 t(/GG_ENVIADO\)[\s\S]{0,200}compro su guia sola/.test(src('apps-script/GuiasGrandes.gs')), 'los cierra como ENVIADO con nota');
+const bm = JSON.parse(R('JSON.stringify(GG_APILABLES_BASE.filter(function(x){return x.buscar==="MOCHILA"})[0])'));
+t(bm.max === 5 && bm.apilar === true && bm.L === 40 && bm.W === 20 && bm.H === 10 && bm.KG === 1, 'mochila: 5 por guia apiladas, caja de una 40x20x10 1 kg (5 = 40x20x50, 5 kg)');
+t(R('ggTopes_().filter(function(x){return x.buscar==="MOCHILA"}).length') === 1 && 'GOO-GA03030US-BLA-1392-MOCHILA'.indexOf('MOCHILA') >= 0, 'el tope de MOCHILA viaja a la extension y el SKU del pedido lo contiene');
 console.log('t147: ' + ok + ' ok' + (mal ? ', ' + mal + ' FALLAN' : '')); process.exit(mal ? 1 : 0);
