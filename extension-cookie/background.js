@@ -116,7 +116,7 @@ async function tengoTurno() {
   let r = null;
   if (g.clave && URL_OK.test(url)) { try { r = await llamarSheet(url, { accion: 'ext_turno', clave: g.clave, id: yo.id, nombre: yo.nombre, ver: chrome.runtime.getManifest().version }); } catch (e) { r = null; } }
   if (r && r.ok) {
-    if (r.lider && r.prog && r.prog.slot) { sbProgramado(r.prog); }   // 1-dic: envio de precios y killers de las 7:00 y 17:00 (lo entrega el Sheet una sola vez)
+    if (r.lider && r.prog && r.prog.slot) { sbProgramado(r.prog); }   // 1-dic: envio de precios y killers de las 7:00, 12:00 y 17:00 (lo entrega el Sheet una sola vez)
     turnoMem = { lider: !!r.lider, quien: String(r.quien || ''), t: Date.now() };
     await chrome.storage.local.set({ turnoUlt: turnoMem, estadoTurno: { ok: true, hora: Date.now(), texto: turnoMem.lider ? 'Esta computadora (' + yo.nombre + ') tiene el turno: trabaja' + (r.pcs > 1 ? ' · ' + r.pcs + ' computadoras con la extension' : '') : 'En espera: trabaja ' + (turnoMem.quien || 'otra computadora') + '. Si se apaga, esta toma el turno sola' } });
     return turnoMem.lider;
@@ -1743,7 +1743,7 @@ async function sbCiclo(tipo, op) {
   } finally { clearInterval(vivo); sbOcupado = false; }
 }
 
-// 1-dic: envio programado (7:00 y 17:00). El Sheet lo entrega UNA vez a la computadora con el turno (respuesta de ext_turno, campo prog).
+// 1-dic: envio programado (7:00, 12:00 y 17:00). El Sheet lo entrega UNA vez a la computadora con el turno (respuesta de ext_turno, campo prog).
 // Hace lo mismo que "Subir ambos": precios, espera (minimo 5 min) y killers; cada paso avisa al Sheet con el slot. Si falla, el Sheet avisa.
 let sbProgSlot = '';
 async function sbProgramado(prog) {

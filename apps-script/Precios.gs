@@ -277,7 +277,7 @@ function vigilarLanzar_(etapa, fn, texto, planB) {
 function corridasVigilar_() {
   try { preciosVigilar_(); } catch (e1) {}
   try { if (typeof stockVigilar_ === 'function') stockVigilar_(); } catch (e2) {}
-  try { if (typeof spgVigilar_ === 'function') spgVigilar_(); } catch (e3) {}   // 1-dic: avisa si el envio de las 7:00 / 17:00 no salio
+  try { if (typeof spgVigilar_ === 'function') spgVigilar_(); } catch (e3) {}   // 1-dic: avisa si el envio de las 7:00 / 12:00 / 17:00 no salio
 }
 
 function descargarCombinacion_(master, banda) {

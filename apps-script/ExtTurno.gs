@@ -97,7 +97,7 @@ function extTurno_(p) {
       else logInfo_(EXT_ETAPA, 'Turno de la extension: trabaja ' + nombre + (cur && cur.para === nombre ? ' (le tocaba por el orden)' : ''));
       flushLog_();
     }
-    var prog = d.lider && typeof spgPedido_ === 'function' ? spgPedido_(id, nombre, p.ver) : null;   // 1-dic: envio de precios/killers de las 7:00 y 17:00 (SubidaProgramada.gs)
+    var prog = d.lider && typeof spgPedido_ === 'function' ? spgPedido_(id, nombre, p.ver) : null;   // 1-dic: envio de precios/killers de las 7:00, 12:00 y 17:00 (SubidaProgramada.gs)
     var resp = { ok: true, lider: d.lider, quien: d.quien || (cur ? cur.nombre : ''), pcs: activas };
     if (prog) resp.prog = prog;
     return resp;

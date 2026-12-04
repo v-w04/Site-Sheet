@@ -1,5 +1,5 @@
 /**
- * SubidaProgramada.gs · Envio AUTOMATICO de precios y killers a Walmart, 7:00 y 17:00 (hora Mexico). 1-dic-2026.
+ * SubidaProgramada.gs · Envio AUTOMATICO de precios y killers a Walmart, 7:00, 12:00 y 17:00 (hora Mexico). 1-dic-2026.
  *
  * Ella: "que se mande en las mananas y en las tardes, 7 am y 5 pm, con sus tiempos para que cargue, y luego los killers
  * despues de precios generales. Ponle un boton de enviar pruebas".
@@ -16,7 +16,7 @@
  * Solo se entrega a extensiones con version >= SPG_VER_MIN (las anteriores no saben hacerlo).
  */
 
-var SPG_HORAS = [7, 17];          // horas (Mexico) de los envios automaticos
+var SPG_HORAS = [7, 12, 17];          // horas (Mexico) de los envios automaticos
 var SPG_VENTANA_MIN = 90;         // despues de esto, ese envio ya no se hace
 var SPG_AVISO_MIN = 25;           // si nadie lo tomo (o quedo a medias) en este tiempo, se avisa y se reintenta una vez
 var SPG_ESPERA_MIN = 8;           // entre precios y killers (ella pidio 5 como minimo; con 8 Walmart alcanza a procesar los precios del mismo SKU)

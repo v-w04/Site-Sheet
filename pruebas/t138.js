@@ -15,7 +15,7 @@ vm.createContext(ctx); vm.runInContext(spg + ';this.api={slot:spgSlotVigente_,de
 const A = ctx.api;
 const D = (h, mi = 0, d = 1) => new Date(2026, 11, d, h, mi, 0);
 // --- configuracion
-t(JSON.stringify(A.H) === '[7,17]', 'horarios 7:00 y 17:00');
+t(JSON.stringify(A.H) === '[7,12,17]', 'horarios 7:00, 12:00 y 17:00');
 t(A.E >= 5, 'espera entre precios y killers: minimo 5 min (' + A.E + ')');
 // --- version
 t(A.ver('1.11.18', '1.11.18') && A.ver('1.12.0', '1.11.18') && !A.ver('1.11.17', '1.11.18') && !A.ver('', '1.11.18') && !A.ver(undefined, '1.11.18'), 'version: 1.11.17 y vacia no; 1.11.18 en adelante si');
@@ -26,7 +26,11 @@ t(v && v.slot === '2026-12-01 07' && !v.vencido, '7:00 -> slot de la manana');
 t(A.slot(D(8, 29), A.H, 90).vencido === false && A.slot(D(8, 31), A.H, 90).vencido === true, 'a los 90 min el envio ya vencio');
 v = A.slot(D(17, 5), A.H, 90);
 t(v.slot === '2026-12-01 17' && v.hora === 17 && !v.vencido, '17:05 -> slot de la tarde');
-t(A.slot(D(12, 0), A.H, 90).slot === '2026-12-01 07' && A.slot(D(12, 0), A.H, 90).vencido, 'a medio dia sigue siendo el de las 7 (vencido)');
+t(A.slot(D(11, 59), A.H, 90).slot === '2026-12-01 07' && A.slot(D(11, 59), A.H, 90).vencido, 'a las 11:59 sigue siendo el de las 7 (vencido)');
+v = A.slot(D(12, 0), A.H, 90);
+t(v.slot === '2026-12-01 12' && v.hora === 12 && !v.vencido, '12:00 -> slot del medio dia (nuevo)');
+t(A.slot(D(13, 29), A.H, 90).vencido === false && A.slot(D(13, 31), A.H, 90).vencido === true, 'el de las 12 tambien vence a los 90 min');
+t(A.slot(D(16, 59), A.H, 90).slot === '2026-12-01 12', 'a las 16:59 sigue siendo el de las 12');
 // --- decidir
 const vig = A.slot(D(7, 1), A.H, 90), ms = D(7, 1).getTime();
 let d = A.decidir(null, vig, ms, 0, '1.11.18');

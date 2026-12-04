@@ -65,7 +65,7 @@ function rpSubidaAuto_(s, ahora) {
 }
 
 /** Pura. Subida de precios y killers a Walmart (2-dic): hist = SPG_HIST ([{slot,tipo,res,hora}]), ahora (ms), horas = SPG_HORAS. {resp, estado, accion}.
- *  ✅ el horario vigente (7:00 / 17:00) ya tiene precios Y killers subidos (cuenta tambien una prueba o una subida a mano hecha despues de esa hora)
+ *  ✅ el horario vigente (7:00 / 12:00 / 17:00) ya tiene precios Y killers subidos (cuenta tambien una prueba o una subida a mano hecha despues de esa hora)
  *  ⚠️ el horario vigente va en curso (menos de 40 min) · ❌ el horario vigente no salio completo despues de 40 min · ✅ antes del primer horario del dia. */
 function rpSubidaWalmart_(hist, ahora, horas) {
   hist = (hist || []).filter(function (x) { return x && x.hora; });
@@ -141,8 +141,8 @@ function rpCalcular_(D, ctx) {
   var sub = rpSubidaAuto_(D.autoLatido, ctx.ahora);
   add('CONEXIONES', '¿La subida automática de FORCEV está viva?', sub.resp, sub.estado, sub.accion);
   try {
-    var sw = rpSubidaWalmart_(D.subidasWalmart, ctx.ahora, typeof SPG_HORAS !== 'undefined' ? SPG_HORAS : [7, 17]);
-    add('SUBIDA A WALMART', '¿Se subieron los precios y los killers a Walmart (7:00 y 17:00)?', sw.resp, sw.estado, sw.accion);
+    var sw = rpSubidaWalmart_(D.subidasWalmart, ctx.ahora, typeof SPG_HORAS !== 'undefined' ? SPG_HORAS : [7, 12, 17]);
+    add('SUBIDA A WALMART', '¿Se subieron los precios y los killers a Walmart (7:00, 12:00 y 17:00)?', sw.resp, sw.estado, sw.accion);
   } catch (eSw) {}   // si falta SubidaProgramada.gs, el reporte sigue sin esta fila
   var act = rpActualizadores_(D.autoAct, ctx.ahora);
   add('CONEXIONES', '¿La Dell se está actualizando sola?', act.resp, act.estado, act.accion);
