@@ -302,6 +302,12 @@ function ggRecibirResultado_(p) {
   var real = p.modo === 'real', errG = String(p.error || '').replace(/[\r\n]+/g, ' ').slice(0, 160);
   if (p.tipo === 'yaguia') {   // 4-dic: pedidos que ya tenian guia y se marcaron enviados solos (no son de Guias grandes)
     if (!real) { var sim2 = limpia(p.marcarian); if (sim2.length) logOk_(GG_ETAPA, 'PRUEBA (no marca nada): con guia sin marcar, se marcarian enviados ' + sim2.join(', ')); }
+    if (real && !marcados.length && !fallos.length && !errG) {   // 4-dic: siempre deja huella; sin novedad solo 1 vez por hora
+      try {
+        var ult = Number(props_().getProperty('GG_YG_TS') || 0), ahoraT = Date.now();
+        if (!ult || ahoraT - ult > 55 * 60000) { props_().setProperty('GG_YG_TS', String(ahoraT)); logOk_(GG_ETAPA, 'Pedidos que ya tienen guia: reviso cada ronda y no hay nada por marcar enviado (' + (Number(p.candidatos) || 0) + ' con guia pendientes).'); }
+      } catch (eYg) {}
+    }
     if (real && marcados.length) logOk_(GG_ETAPA, 'Pedidos que ya tenian guia: marcados como enviados solos ' + marcados.join(', '), { ordenes: marcados });
     if (real && fallos.length) logWarn_(GG_ETAPA, 'No pude marcar enviados (ya tenian guia): ' + fallos.map(function (f) { return f.po + (f.error ? ' (' + f.error + ')' : ''); }).join('; ') + '. Se reintenta; maximo 3 veces al dia.');
     if (errG) logWarn_(GG_ETAPA, 'No pude revisar los pedidos con guia sin marcar: ' + errG);

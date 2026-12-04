@@ -273,9 +273,11 @@ function rpCalcular_(D, ctx) {
       var haceG = Math.max(0, Math.round((Date.now() - ga.ts) / 60000));
       var malG = (ga.resultados && (ga.resultados.mal || ga.resultados.pend)) || ga.error;
       var smG = (ga.sinMedidas || []).length;
+      var rechG = (typeof gaRechazosActivos_ === 'function') ? gaRechazosActivos_() : [];   // 4-dic: Walmart rechaza la guia 2+ rondas seguidas
+      if (rechG.length) malG = true;
       add('GUIAS', '¿Qué hizo la compra automática de guías?', 'Hace ' + (haceG < 90 ? haceG + ' min' : Math.round(haceG / 60) + ' h') + ' · ' + gaResumenReporte_(ga),
         malG ? '❌' : smG ? '⚠️' : '✅',
-        (smG ? 'Escribe la caja una vez por SKU en la página de Guías: ' + ga.sinMedidas.slice(0, 5).map(function (x) { return x.sku; }).join(', ') : '') + (ga.resultados && ga.resultados.pend ? '\nHay guías pagadas sin marcar: abre Guías y pica «Reintentar marcar enviados»' : ''));
+        (rechG.length ? 'Walmart rechaza la guía de: ' + rechG.slice(0, 5).map(function (x) { return x.po + (x.error ? ' (' + x.error + ')' : ''); }).join(' · ') + '. Créala a mano en Seller Center (Enviar artículos) o cancela el pedido.\n' : '') + (smG ? 'Escribe la caja una vez por SKU en la página de Guías: ' + ga.sinMedidas.slice(0, 5).map(function (x) { return x.sku; }).join(', ') : '') + (ga.resultados && ga.resultados.pend ? '\nHay guías pagadas sin marcar: abre Guías y pica «Reintentar marcar enviados»' : ''));
     }
   } catch (eG) {}
 

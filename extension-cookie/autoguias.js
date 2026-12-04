@@ -275,6 +275,7 @@ async function gaMarcarListos(listos, opts) {
         if (!po || row.classList.contains('canc-ok') || !(WG.odooEst || {})[po] || (opts.excluir || []).indexOf(po) >= 0) return;
         set.add(po);
       });
+      R.candidatos = set.size;
       if (!set.size) { R.ok = true; return R; }
     }
     const pedidos = (WG.pedidos || []).filter(p => p && set.has(String(p.po || '')));

@@ -34,6 +34,8 @@
 var GA_ETAPA = 'GUIAS_AUTO';
 var GA_PROP_ULTIMA = 'GA_ULTIMA';          // JSON de la ultima corrida (chico)
 var GA_PROP_HOY = 'GA_HOY';             // {dia, pos:[...]}: guias compradas HOY en modo REAL (para el Reporte)
+var GA_PROP_RECHAZOS = 'GA_RECHAZOS';   // 4-dic: {po:{n,error,ts}} pedidos cuya guia Walmart rechazo en rondas seguidas
+var GA_ALERTA_RECHAZO = 'ga-rechazo';
 var GA_PROP_SINMED = 'GA_SINMEDIDAS_VISTO'; // SKUs sin medidas ya avisados (para no repetir el aviso cada hora)
 var GA_ESPERA_MIN = 30;                    // minutos que un pedido espera antes de comprar su guia (por si llega su cancelacion)
 var GA_ENVIAR = 'ENVIAR';                  // casilla de Cancelaciones: tu decides ENVIAR (no cancelar) un precio erroneo de 3-5%
@@ -230,6 +232,36 @@ function gaResumenReporte_(c) {
   return partes.join(' · ');
 }
 
+/** 4-dic (ella: "no quiero volver a ver errores asi"): si Walmart rechaza la guia de un pedido en 2 rondas seguidas se avisa EN ROJO al momento
+ *  (Log ERROR + alerta fija + Reporte), con el pedido y el error. Se quita sola cuando el pedido ya no falla (se compro, se cancelo o salio de la lista).
+ *  Solo cuenta rondas REALES sin error general; el rechazo "pagada" (guia pagada sin marcar) no entra aqui. */
+function gaActualizarRechazos_(limpio) {
+  try {
+    if (!limpio || limpio.modo !== 'real' || limpio.error) return;
+    var prev = {}; try { prev = JSON.parse(props_().getProperty(GA_PROP_RECHAZOS) || '{}') || {}; } catch (e0) { prev = {}; }
+    var nuevo = {}, recien = [];
+    (limpio.fallos || []).forEach(function (f) {
+      if (!f || f.pagada || !f.po) return;
+      var n = ((prev[f.po] && prev[f.po].n) || 0) + 1;
+      nuevo[f.po] = { n: n, error: String(f.error || '').slice(0, 120), ts: limpio.ts || Date.now() };
+      if (n === 2) recien.push(f.po);
+    });
+    props_().setProperty(GA_PROP_RECHAZOS, JSON.stringify(nuevo));
+    var rep = Object.keys(nuevo).filter(function (po) { return nuevo[po].n >= 2; });
+    recien.forEach(function (po) { logErr_(GA_ETAPA, 'Walmart rechazo la guia del pedido ' + po + ' 2 rondas seguidas (' + (nuevo[po].error || 'sin detalle') + '). Creala a mano en Seller Center (Enviar articulos) o cancela el pedido.', { orden: po }); });
+    if (rep.length) {
+      try { extAlertaFija_(GA_ALERTA_RECHAZO, 'Walmart rechaza la guia de ' + rep.length + ' pedido(s): ' + rep.slice(0, 3).join(', ') + ' (' + (nuevo[rep[0]].error || 'sin detalle') + ')'); } catch (e1) {}
+    } else { try { extAlertaFijaQuitar_(GA_ALERTA_RECHAZO); } catch (e2) {} }
+  } catch (e) {}
+}
+/** Pedidos con guia rechazada 2+ rondas seguidas ahora mismo (para el Reporte). */
+function gaRechazosActivos_() {
+  try {
+    var o = JSON.parse(props_().getProperty(GA_PROP_RECHAZOS) || '{}') || {};
+    return Object.keys(o).filter(function (po) { return o[po].n >= 2; }).map(function (po) { return { po: po, error: o[po].error || '' }; });
+  } catch (e) { return []; }
+}
+
 /** Web App: la extension cuenta lo que hizo. Se guarda la ultima corrida y se deja en el Log. */
 function gaRecibirReporte_(p) {
   var err = csAutorizar_(p); if (err) return err;
@@ -273,6 +305,7 @@ function gaRecibirReporte_(p) {
     if (hayProblema) logWarn_(GA_ETAPA, texto, limpio); else logOk_(GA_ETAPA, texto, limpio);
   }
   try { props_().setProperty(GA_PROP_ULTIMA, JSON.stringify(limpio)); } catch (e) {}
+  gaActualizarRechazos_(limpio);
   // Sin medidas: se avisa en Warn solo cuando cambia la lista de SKUs (no cada hora)
   try {
     var skus = limpio.sinMedidas.map(function (x) { return x.sku; }).filter(Boolean).sort().filter(function (v, i, a) { return a.indexOf(v) === i; });

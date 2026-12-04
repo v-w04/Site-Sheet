@@ -1509,11 +1509,9 @@ async function gaCiclo(forzar, soloPrueba, manualReal) {
         const gy2 = (ry && ry[0] && ry[0].result) || { ok: false, error: 'la_pagina_no_respondio', marcados: [], fallos: [], marcarian: [] };
         (gy2.fallos || []).forEach(f => { cuentaY[String(f.po)] = (cuentaY[String(f.po)] || 0) + 1; });
         await chrome.storage.local.set({ gaYaFallos: { dia: hoy, n: cuentaY } });
-        if ((gy2.marcados || []).length || (gy2.marcarian || []).length || (gy2.fallos || []).length || gy2.error) {
-          await llamarSheet(url, { accion: 'guias_grandes_resultado', tipo: 'yaguia', clave: g.clave, modo: gy2.modo || modo, marcados: gy2.marcados || [], marcarian: gy2.marcarian || [], sinGuia: [], fallos: gy2.fallos || [], error: gy2.error || '' });
-        }
+        await llamarSheet(url, { accion: 'guias_grandes_resultado', tipo: 'yaguia', clave: g.clave, modo: gy2.modo || modo, marcados: gy2.marcados || [], marcarian: gy2.marcarian || [], sinGuia: [], fallos: gy2.fallos || [], candidatos: gy2.candidatos || 0, error: gy2.error || '' });   // siempre avisa (el Sheet anota sin novedad solo 1 vez por hora)
       }
-    } catch (eYa) {}
+    } catch (eYa) { try { await llamarSheet(url, { accion: 'guias_grandes_resultado', tipo: 'yaguia', clave: g.clave, modo, marcados: [], marcarian: [], sinGuia: [], fallos: [], error: String((eYa && eYa.message) || eYa).slice(0, 150) }); } catch (eYa2) {} }
     // 28-nov: pedidos con MUCHAS PIEZAS / mucho peso que siguen en POR HACER: lee en Seller Center (SOLO LECTURA) cuantas guias tiene ya cada uno. Si son las necesarias,
     // cubren todas las piezas y llevan GG_ESTABLE_MIN min sin cambiar, el Sheet los libera solo (como si marcaras GUIAS LISTAS). En PRUEBA el Sheet solo avisa.
     try {
