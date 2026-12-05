@@ -15,7 +15,7 @@ t(f.topeDe('X-ABC', [{ buscar: 'AB', max: 1 }, { buscar: '', max: 1 }, { buscar:
 let p = f.planTope(5, 2); t(p.guias === 3 && p.porGuia === 2 && /maximo 2 piezas por guia/.test(p.motivo), 'planTope 5 con tope 2 = 3 guias de 2: ' + JSON.stringify(p));
 p = f.planTope(4, 1); t(p.guias === 4 && p.porGuia === 1 && /1 pieza por guia/.test(p.motivo), 'planTope tope 1');
 // uso dentro de gaEnPagina
-const iTope = ga.indexOf('topeDe(p.sku, topes)'), iDims = ga.indexOf("const dims = Array.from(row.querySelectorAll('.wg-dim'))"), iSin = ga.indexOf("salta('sin medidas', po)");
+const iTope = ga.indexOf('topeDe(p.sku, topes, p.producto)'), iDims = ga.indexOf("const dims = Array.from(row.querySelectorAll('.wg-dim'))"), iSin = ga.indexOf("salta('sin medidas', po)");
 t(iTope > 0 && iDims > iTope && iSin > iDims, 'el tope se revisa antes de pedir medidas (no las necesita)');
 t(/!row\.classList\.contains\('canc-ok'\)[\s\S]{0,200}lineas\.length === 1/.test(ga.slice(iTope - 400, iTope + 100)), 'solo pedidos no cancelados y de una linea');
 t(/if \(!conTope && !row\.classList\.contains\('canc-ok'\)\)/.test(ga), 'con tope del producto no corre el calculo general');

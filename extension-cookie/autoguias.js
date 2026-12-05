@@ -37,10 +37,12 @@ async function gaEnPagina(lista, opts) {
     // <topeGuias>
     // Tope de piezas por guia de ciertos productos (hoja "Topes por producto"): si el SKU contiene el texto, manda ese tope (el menor si coinciden varios).
     const topes = Array.isArray(lista.topesProducto) ? lista.topesProducto : [];
-    const topeDe = (sku, tp) => { const s = String(sku || '').toUpperCase(); let m = 0; (tp || []).forEach(t => { const b = String((t && t.buscar) || '').toUpperCase().trim(), k = Math.floor(Number(t && t.max)); if (b.length >= 4 && k >= 1 && s.indexOf(b) >= 0 && (m === 0 || k < m)) m = k; }); return m; };
+    // 4-dic (ella: cualquier laptop o tablet igual): si BUSCAR EN SKU empieza con NOMBRE: (ej. NOMBRE:LAPTOP) el texto se busca en el NOMBRE del producto en vez de en el SKU.
+    const topeCoincide = (t, s, nom) => { let b = String((t && t.buscar) || '').toUpperCase().trim(), z = s; if (b.indexOf('NOMBRE:') === 0) { b = b.slice(7).trim(); z = String(nom || '').toUpperCase(); } return b.length >= 4 && z.indexOf(b) >= 0; };
+    const topeDe = (sku, tp, nom) => { const s = String(sku || '').toUpperCase(); let m = 0; (tp || []).forEach(t => { const k = Math.floor(Number(t && t.max)); if (k >= 1 && topeCoincide(t, s, nom) && (m === 0 || k < m)) m = k; }); return m; };
     const planTope = (n, k) => { const guias = Math.ceil(n / k); return { guias, porGuia: Math.ceil(n / guias), motivo: 'limite del producto: maximo ' + k + (k === 1 ? ' pieza' : ' piezas') + ' por guia' }; };
     // Regla completa del producto (3-dic): como topeDe pero devuelve la fila {buscar, max, apilar, L, W, H, KG} (la de menor tope si coinciden varias).
-    const topeRegla = (sku, tp) => { const s = String(sku || '').toUpperCase(); let m = null; (tp || []).forEach(t => { const b = String((t && t.buscar) || '').toUpperCase().trim(), k = Math.floor(Number(t && t.max)); if (b.length >= 4 && k >= 1 && s.indexOf(b) >= 0 && (m === null || k < Math.floor(Number(m.max)))) m = t; }); return m; };
+    const topeRegla = (sku, tp, nom) => { const s = String(sku || '').toUpperCase(); let m = null; (tp || []).forEach(t => { const k = Math.floor(Number(t && t.max)); if (k >= 1 && topeCoincide(t, s, nom) && (m === null || k < Math.floor(Number(m.max)))) m = t; }); return m; };
     // Caja final de n piezas apiladas por su lado CORTO: ese lado x n, los otros dos igual, peso x n. b = {L, W, H, KG} de UNA pieza (enteros > 0).
     const apilarCaja = (b, n) => { const c = { L: b.L, W: b.W, H: b.H, KG: b.KG * n }; const k = (b.H <= b.L && b.H <= b.W) ? 'H' : (b.W <= b.L ? 'W' : 'L'); c[k] = b[k] * n; return c; };
     // </topeGuias>
@@ -124,8 +126,8 @@ async function gaEnPagina(lista, opts) {
       // Tope por producto (28-nov): manda sobre el calculo de peso y tamano y no necesita medidas. Pedido de UNA linea; cancelados exentos.
       let conTope = false, regAp = null, nAp = 0;
       if (!row.classList.contains('canc-ok')) {
-        const prT = (WG.precios || {})[po], nT = (!!prT && Array.isArray(prT.lineas) && prT.lineas.length === 1) ? Number(prT.lineas[0].cantidad) || 0 : 0, kT = topeDe(p.sku, topes);
-        if (kT >= 1) { conTope = true; regAp = topeRegla(p.sku, topes); nAp = nT; }
+        const prT = (WG.precios || {})[po], nT = (!!prT && Array.isArray(prT.lineas) && prT.lineas.length === 1) ? Number(prT.lineas[0].cantidad) || 0 : 0, kT = topeDe(p.sku, topes, p.producto);
+        if (kT >= 1) { conTope = true; regAp = topeRegla(p.sku, topes, p.producto); nAp = nT; }
         if (kT >= 1 && nT > kT) {
           const pt = planTope(nT, kT);
           R.grandes.push({ po, sku: String(p.sku || '').slice(0, 60), producto: String(p.producto || '').slice(0, 80), piezas: nT, guias: pt.guias, porGuia: pt.porGuia, motivo: pt.motivo });

@@ -79,11 +79,15 @@ var GG_TOPES_SEMILLA = [
 //  - Laptop HP 14: caja de UNA pieza 40x20x10, 1 kg; 2 = 40x20x20 2 kg; hasta 4 por guia.
 //  - Pantallas TCL 40 e Insignia 40: se apilan por su lado corto (medidas y peso de Odoo); hasta 3 por guia, el peso se suma.
 //  - Cualquier SKU con MOCHILA: caja de UNA pieza 40x20x10, 1 kg; hasta 5 por guia (4-dic).
+//  - Cualquier producto con LAPTOP o TABLET en el nombre (NOMBRE:LAPTOP / NOMBRE:TABLET): hasta 5 por guia, medidas y peso de Odoo (4-dic).
 var GG_APILABLES_BASE = [
   { buscar: 'HP-14DQ6101DX', max: 4, apilar: true, L: 40, W: 20, H: 10, KG: 1 },
   { buscar: 'TCL-40Q35F', max: 3, apilar: true, L: 0, W: 0, H: 0, KG: 0 },
   { buscar: 'INS-NS40FEFL26', max: 3, apilar: true, L: 0, W: 0, H: 0, KG: 0 },
-  { buscar: 'MOCHILA', max: 5, apilar: true, L: 40, W: 20, H: 10, KG: 1 }   // 4-dic (ella): todo SKU con MOCHILA (laptop con mochila): hasta 5 apiladas en UNA guia (5 = 40x20x50). Peso 1 kg por pieza: es el minimo que acepta Walmart (ella dijo que la mochila no pesa); mas de 5 sigue yendo a Guias grandes.
+  { buscar: 'MOCHILA', max: 5, apilar: true, L: 40, W: 20, H: 10, KG: 1 },   // 4-dic (ella): todo SKU con MOCHILA (laptop con mochila): hasta 5 apiladas en UNA guia (5 = 40x20x50). Peso 1 kg por pieza: es el minimo que acepta Walmart (ella dijo que la mochila no pesa); mas de 5 sigue yendo a Guias grandes.
+  // 4-dic (ella: "cualquier laptop o tablet igual"): por NOMBRE del producto, hasta 5 apiladas en UNA guia con las medidas y el peso de Odoo (lado corto x piezas, peso sumado). Va despues de las filas con medidas propias: si coinciden, manda el tope mas bajo y, si empatan, la primera fila.
+  { buscar: 'NOMBRE:LAPTOP', max: 5, apilar: true, L: 0, W: 0, H: 0, KG: 0 },
+  { buscar: 'NOMBRE:TABLET', max: 5, apilar: true, L: 0, W: 0, H: 0, KG: 0 }
 ];
 
 /** Hoja "Topes por producto": se crea con sus filas solo si no existe o esta sin filas; despues es de ella. */
